@@ -25,6 +25,14 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -107,13 +115,14 @@ private fun MainPreference(
 ) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(text = stringResource(id = R.string.nevo_name)) }) },
+        bottomBar = { FloatingActionBar(onClick = navigateToPermissionScreen) },
     ) { padding ->
         val scrollState = rememberScrollState()
         Column(
             Modifier
                 .padding(padding)
-                .fillMaxWidth()
-                .clip(CardDefaults.shape)
+                // 卡片收窄：两侧留边距，悬浮卡片组效果（M3E）
+                .padding(horizontal = 12.dp)
                 .verticalScroll(scrollState)
         ) {
             WarningCards(
@@ -128,6 +137,39 @@ private fun MainPreference(
             NotificationPreferenceGroup(uiState.iconStyle, onIntent = onIntent)
             PreferenceGroupInterval()
             InfoPreferenceGroup(navigateToAdvancedOptionsScreen)
+        }
+    }
+}
+
+/**
+ * M3E 悬浮底栏：圆角悬浮操作栏，快捷进入必要权限。
+ */
+@Composable
+private fun FloatingActionBar(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .clickable(onClick = onClick),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 8.dp,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Rounded.Shield,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(id = R.string.pref_cate_permit),
+                style = MaterialTheme.typography.titleSmall
+            )
         }
     }
 }
