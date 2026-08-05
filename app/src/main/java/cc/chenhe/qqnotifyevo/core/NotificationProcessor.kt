@@ -351,21 +351,20 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         val size = 96
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        // Material 柔和调色板（24 色），按昵称 hash 取模，减少相邻昵称撞色
+        // 低饱和柔和调色板（Material 200 系列），按昵称 hash 取模
         val palette = intArrayOf(
-            0xFFF44336.toInt(), 0xFFE91E63.toInt(), 0xFF9C27B0.toInt(), 0xFF673AB7.toInt(),
-            0xFF3F51B5.toInt(), 0xFF2196F3.toInt(), 0xFF03A9F4.toInt(), 0xFF00BCD4.toInt(),
-            0xFF009688.toInt(), 0xFF4CAF50.toInt(), 0xFF8BC34A.toInt(), 0xFFCDDC39.toInt(),
-            0xFFFFC107.toInt(), 0xFFFF9800.toInt(), 0xFFFF5722.toInt(), 0xFF795548.toInt(),
-            0xFF607D8B.toInt(), 0xFF455A64.toInt(), 0xFF7E57C2.toInt(), 0xFF26A69A.toInt(),
-            0xFF29B6F6.toInt(), 0xFFEC407A.toInt(), 0xFFFF7043.toInt(), 0xFFAB47BC.toInt()
+            0xFFEF9A9A.toInt(), 0xFFF48FB1.toInt(), 0xFFCE93D8.toInt(), 0xFFB39DDB.toInt(),
+            0xFF9FA8DA.toInt(), 0xFF90CAF9.toInt(), 0xFF81D4FA.toInt(), 0xFF80DEEA.toInt(),
+            0xFF80CBC4.toInt(), 0xFFA5D6A7.toInt(), 0xFFC5E1A5.toInt(), 0xFFE6EE9C.toInt(),
+            0xFFFFF59D.toInt(), 0xFFFFE082.toInt(), 0xFFFFCC80.toInt(), 0xFFFFAB91.toInt()
         )
         val color = palette[Math.floorMod(name.hashCode(), palette.size)]
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
         canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
         val initial = name.firstOrNull { !it.isWhitespace() }?.toString() ?: "?"
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = Color.WHITE
+            // 浅色背景用深色文字保证对比度
+            this.color = 0xFF37474F.toInt()
             textSize = size * 0.5f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
