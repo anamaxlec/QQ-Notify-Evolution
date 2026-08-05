@@ -431,22 +431,16 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     ): Notification {
         val lastMsg = conversation.messages.lastOrNull()
         val isGroup = conversation.isGroup
-        val style: NotificationCompat.Style
-        var title: String? = null
-        var contentText: String? = null
+        // MessagingStyle：系统渲染消息列表（不密集、群聊感强，与 QQ 原生通知样式一致）
+        // 每条消息 person.icon 已带头像（群聊为群头像，私聊为发送者头像），三星等不会生成首字头像
+        val messagingStyle =
+            NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
         if (isGroup) {
-            // 群聊：title 只显示群名；发送者信息放 contentText（「昵称: 内容」），
-            // 手机端收起正常三行布局，手环等设备取 title+text 也能看到发送者
-            val historyText = conversation.messages.joinToString("\n") { formatMessageLine(it, true) }
-            style = NotificationCompat.BigTextStyle().bigText(historyText)
-            title = conversation.name
-            contentText = lastMsg?.let { formatMessageLine(it, true) }
-        } else {
-            val messagingStyle =
-                NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
-            conversation.messages.forEach { messagingStyle.addMessage(it) }
-            style = messagingStyle
+            messagingStyle.conversationTitle = conversation.name
+            messagingStyle.isGroupConversation = true
         }
+        conversation.messages.forEach { messagingStyle.addMessage(it) }
+        val style: NotificationCompat.Style = messagingStyle
         val num = conversation.messages.size
         val subtext =
             if (num > 1) context.getString(R.string.notify_subtext_message_num, num) else null
@@ -471,7 +465,6 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         return createNotification(
             context, tag, channel, style,
             avatarManager.getAvatar(conversation.name.hashCode()), original, subtext,
-            title = title, text = contentText,
             shortcutInfo = shortcut
         )
     }
