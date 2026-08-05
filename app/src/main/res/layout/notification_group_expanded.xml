@@ -4,16 +4,16 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingTop="4dp"
-    android:paddingBottom="4dp">
+    android:paddingBottom="2dp">
 
     <TextView
         android:id="@+id/row_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="16sp"
+        android:textSize="14sp"
         android:textStyle="bold"
         android:textColor="#DE000000"
-        android:paddingBottom="4dp"
+        android:paddingBottom="2dp"
         android:ellipsize="end"
         android:maxLines="1" />
 
@@ -44,7 +44,7 @@
             android:maxLines="3"
             android:textSize="13sp"
             android:textColor="#DE000000"
-            android:lineSpacingExtra="2dp" />
+            android:lineSpacingExtra="0dp" />
     </LinearLayout>
 
     <LinearLayout
@@ -74,7 +74,7 @@
             android:maxLines="3"
             android:textSize="13sp"
             android:textColor="#DE000000"
-            android:lineSpacingExtra="2dp" />
+            android:lineSpacingExtra="0dp" />
     </LinearLayout>
 
     <LinearLayout
@@ -104,7 +104,7 @@
             android:maxLines="3"
             android:textSize="13sp"
             android:textColor="#DE000000"
-            android:lineSpacingExtra="2dp" />
+            android:lineSpacingExtra="0dp" />
     </LinearLayout>
 
     <LinearLayout
@@ -134,7 +134,7 @@
             android:maxLines="3"
             android:textSize="13sp"
             android:textColor="#DE000000"
-            android:lineSpacingExtra="2dp" />
+            android:lineSpacingExtra="0dp" />
     </LinearLayout>
 
     <LinearLayout
@@ -164,7 +164,7 @@
             android:maxLines="3"
             android:textSize="13sp"
             android:textColor="#DE000000"
-            android:lineSpacingExtra="2dp" />
+            android:lineSpacingExtra="0dp" />
     </LinearLayout>
 
     <LinearLayout
@@ -194,6 +194,6 @@
             android:maxLines="3"
             android:textSize="13sp"
             android:textColor="#DE000000"
-            android:lineSpacingExtra="2dp" />
+            android:lineSpacingExtra="0dp" />
     </LinearLayout>
 </LinearLayout>
