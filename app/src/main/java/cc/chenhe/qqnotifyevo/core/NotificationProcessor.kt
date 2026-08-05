@@ -334,13 +334,20 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     }
 
     /**
-     * 获取通知的大图标。
-     *
-     * @param notification 原有通知。
-     * @return 通知的大图标。
+     * 获取通知的大图标，并将透明区域填充为不透明背景。
+     * QQ 的头像是圆形透明 PNG，直接使用会导致三星等 ROM 的通知卡片呈半透明效果。
      */
     private fun getNotifyLargeIcon(context: Context, notification: Notification): Bitmap? {
-        return notification.getLargeIcon()?.loadDrawable(context)?.toBitmap()
+        val bmp = notification.getLargeIcon()?.loadDrawable(context)?.toBitmap() ?: return null
+        // 若图片带透明通道，填充白色背景转为不透明
+        if (bmp.hasAlpha()) {
+            val out = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            canvas.drawColor(Color.WHITE)
+            canvas.drawBitmap(bmp, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
+            return out
+        }
+        return bmp
     }
 
     /**
