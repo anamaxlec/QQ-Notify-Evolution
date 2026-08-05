@@ -2,6 +2,8 @@ package cc.chenhe.qqnotifyevo.core
 
 import android.annotation.SuppressLint
 import android.app.Notification
+import android.view.View
+import android.widget.RemoteViews
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -342,15 +344,23 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     }
 
     /**
-     * 生成彩色圆形首字头像（昵称首字 + 基于昵称哈希的柔和配色）。
+     * 生成彩色圆形首字头像（昵称首字 + 24 色柔和调色板，减少撞色）。
      * 用于消息列表中无真实头像时的统一美观头像。
      */
     private fun generateInitialAvatar(name: CharSequence): Bitmap {
         val size = 96
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val hue = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
-        val color = Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.78f))
+        // Material 柔和调色板（24 色），按昵称 hash 取模，减少相邻昵称撞色
+        val palette = intArrayOf(
+            0xFFF44336.toInt(), 0xFFE91E63.toInt(), 0xFF9C27B0.toInt(), 0xFF673AB7.toInt(),
+            0xFF3F51B5.toInt(), 0xFF2196F3.toInt(), 0xFF03A9F4.toInt(), 0xFF00BCD4.toInt(),
+            0xFF009688.toInt(), 0xFF4CAF50.toInt(), 0xFF8BC34A.toInt(), 0xFFCDDC39.toInt(),
+            0xFFFFC107.toInt(), 0xFFFF9800.toInt(), 0xFFFF5722.toInt(), 0xFF795548.toInt(),
+            0xFF607D8B.toInt(), 0xFF455A64.toInt(), 0xFF7E57C2.toInt(), 0xFF26A69A.toInt(),
+            0xFF29B6F6.toInt(), 0xFFEC407A.toInt(), 0xFFFF7043.toInt(), 0xFFAB47BC.toInt()
+        )
+        val color = palette[Math.floorMod(name.hashCode(), palette.size)]
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
         canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
         val initial = name.firstOrNull { !it.isWhitespace() }?.toString() ?: "?"
@@ -383,6 +393,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         original: Notification,
         subtext: String? = null,
         title: String? = null, text: String? = null, ticker: String? = null,
+        customBigView: RemoteViews? = null,
         shortcutInfo: ShortcutInfoCompat? = null
     ): Notification {
         val channelId = getChannelId(channel)
@@ -412,6 +423,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             builder.setContentText(text)
         if (ticker != null)
             builder.setTicker(ticker)
+        if (customBigView != null)
+            builder.setCustomBigContentView(customBigView)
 
         setIcon(builder, tag, channel == NotifyChannel.QZONE)
 
@@ -462,16 +475,24 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     ): Notification {
         val lastMsg = conversation.messages.lastOrNull()
         val isGroup = conversation.isGroup
-        // MessagingStyle：系统渲染消息列表（不密集、群聊感强，与 QQ 原生通知样式一致）
-        // 每条消息 person.icon 已带头像（群聊为群头像，私聊为发送者头像），三星等不会生成首字头像
-        val messagingStyle =
-            NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
+        val style: NotificationCompat.Style
+        var title: String? = null
+        var contentText: String? = null
+        var customBigView: RemoteViews? = null
         if (isGroup) {
-            messagingStyle.conversationTitle = conversation.name
-            messagingStyle.isGroupConversation = true
+            // 群聊：收起用系统样式（title+text+大图标，手环与三星布局均正常）；
+            // 展开用自定义 RemoteViews 消息列表（彩色首字头像 + 昵称:内容）
+            style = NotificationCompat.DecoratedCustomViewStyle()
+            title = conversation.name
+            contentText = lastMsg?.let { formatMessageLine(it, true) }
+            customBigView = buildGroupExpandedView(context, conversation)
+        } else {
+            // 私聊：MessagingStyle（发送者头像由 QQ 提供，手机端/手环均正常）
+            val messagingStyle =
+                NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
+            conversation.messages.forEach { messagingStyle.addMessage(it) }
+            style = messagingStyle
         }
-        conversation.messages.forEach { messagingStyle.addMessage(it) }
-        val style: NotificationCompat.Style = messagingStyle
         val num = conversation.messages.size
         val subtext =
             if (num > 1) context.getString(R.string.notify_subtext_message_num, num) else null
@@ -496,10 +517,42 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         return createNotification(
             context, tag, channel, style,
             avatarManager.getAvatar(conversation.name.hashCode()), original, subtext,
-            // 手动设置 contentText（「昵称: 内容」），供手环等取 text 字段的设备识别发送者
-            text = lastMsg?.let { formatMessageLine(it, isGroup) },
+            title = title, text = contentText,
+            customBigView = customBigView,
             shortcutInfo = shortcut
         )
+    }
+
+    /**
+     * 构建群聊展开视图：彩色首字头像 + 「昵称: 内容」，最多 6 条历史。
+     */
+    private fun buildGroupExpandedView(
+        context: Context,
+        conversation: Conversation
+    ): RemoteViews {
+        val rv = RemoteViews(context.packageName, R.layout.notification_group_expanded)
+        val avatarIds = intArrayOf(
+            R.id.row_avatar_1, R.id.row_avatar_2, R.id.row_avatar_3,
+            R.id.row_avatar_4, R.id.row_avatar_5, R.id.row_avatar_6
+        )
+        val textIds = intArrayOf(
+            R.id.row_text_1, R.id.row_text_2, R.id.row_text_3,
+            R.id.row_text_4, R.id.row_text_5, R.id.row_text_6
+        )
+        val messages = conversation.messages.takeLast(avatarIds.size)
+        for (i in avatarIds.indices) {
+            if (i < messages.size) {
+                val m = messages[i]
+                rv.setViewVisibility(avatarIds[i], View.VISIBLE)
+                rv.setViewVisibility(textIds[i], View.VISIBLE)
+                rv.setImageViewBitmap(avatarIds[i], generateInitialAvatar(m.person.name!!))
+                rv.setTextViewText(textIds[i], formatMessageLine(m, true))
+            } else {
+                rv.setViewVisibility(avatarIds[i], View.GONE)
+                rv.setViewVisibility(textIds[i], View.GONE)
+            }
+        }
+        return rv
     }
 
     /**
