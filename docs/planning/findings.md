@@ -109,3 +109,38 @@ GKD（无障碍点击工具）对 Shizuku 的用法：
 - **QQ 9.3.30 不再合并多联系人消息**（旧版"有 x 个联系人给你发过来y条新消息"格式未再出现）
 - 结论：解析器保留多人合并分支作兜底即可，非主路径
 - 群聊格式确认：`工 具 人、Sorata、Simple is good`（顿号）是**群名**，群聊格式=旧格式兼容
+
+## 10. Shizuku 增强调研（2026-08-05，第二轮调研）
+
+### 背景触发
+用户真机（Android 13+）从 GitHub 直装 APK，无障碍/通知使用权被「受限设置」锁定无法开启 —— 正是 Shizuku 杀手锏场景。
+
+### Shizuku 能力本质
+- app_process 启动特权 Java 进程（adb shell UID 能力），非 root；经用户授权后应用可代理 shell 级 Binder 调用
+- 能力：settings / appops / pm / cmd / input / dumpsys / 系统服务 Binder
+- 限制：受 Android 权限、SELinux、版本、OEM 策略约束；MIUI 等需额外「USB 调试（安全设置）」
+
+### 受限设置机制与绕过（GKD 源码实证）
+- 「受限设置」= 设置 UI 检查 AppOps OP_ACCESS_RESTRICTED_SETTINGS，未允许则锁定无障碍/通知使用权等敏感项
+- GKD 做法（PrivilegeContext.grantSelf）：
+  1. AppOps setMode 授予自身 OP_ACCESS_RESTRICTED_SETTINGS / OP_POST_NOTIFICATION / OP_SYSTEM_ALERT_WINDOW / OP_ACCESS_ACCESSIBILITY / OP_FOREGROUND_SERVICE_SPECIAL_USE
+  2. grantRuntimePermission: WRITE_SECURE_SETTINGS / POST_NOTIFICATIONS / GET_APP_OPS_STATS
+- 全自动授权链路：WRITE_SECURE_SETTINGS + `settings put secure enabled_accessibility_services`（⚠️ 必须追加保留现有服务，AutoJs6 踩过覆盖坑）
+- rikka.shizuku API：Manifest 加 ShizukuProvider（exported + INTERACT_ACROSS_USERS_FULL 权限）；Shizuku.checkSelfPermission() → requestPermission() → bindUserService()/newProcess()；依赖 dev.rikka.shizuku:api/:provider
+
+### 对本项目的增强点评估（优先级排序）
+| 增强 | 方案 | 复杂度 | 价值 |
+|---|---|---|---|
+| ① 一键解锁受限设置 | AppOps setMode(OP_ACCESS_RESTRICTED_SETTINGS, 自家uid) | 低 | **高**（解决用户当前痛点，解锁后可手动开权限） |
+| ② 全自动授权 | grantRuntimePermission(WRITE_SECURE_SETTINGS) + settings put secure 追加写入 enabled_accessibility_services / enabled_notification_listeners | 中 | 高（GKD 社区求而不得的体验） |
+| ③ 通知数据增强 | dumpsys notification --noredact 兜底解析/调试 | 低-中 | 中（逆向工具价值大，运行时兜底小） |
+| ④ 保活 | appops 后台限制、前台服务 specialUse | 低 | 低-中 |
+
+### 风险与降级
+- 无 Shizuku 时全部照旧（手动授权），Shizuku 是可选增强
+- 无障碍列表写入必须「读现有值 + 追加 + 写回」，否则关掉用户其他无障碍服务
+- 厂商 ROM 兼容性（MIUI/ColorOS 各有坑）；原版 Shizuku 年久失修，社区推荐 thedjchi/Shizuku 分支
+- ⚠️ 待实测：Android 12+ 通知监听授权是否走 secure settings 实时生效（模拟器上之前 settings put 后 NMS 未刷新，UI 授权才生效 —— 需要验证 Shizuku 写 settings 的等效性；替代路径：直接调 INotificationManager.setNotificationListenerAccessGranted）
+
+### 下一步建议
+模拟器（可 root）搭 Shizuku 实测：验证 ①AppOps 解锁 ②settings put 通知监听等效性 ③无障碍追加写入，确认后再决定集成范围

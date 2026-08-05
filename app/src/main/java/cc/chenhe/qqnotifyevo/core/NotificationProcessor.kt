@@ -191,7 +191,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                 if (r.num == 1) {
                     // 单个消息
                     getNotifyLargeIcon(context, original)?.also {
-                        avatarManager.saveAvatar(r.groupName.hashCode(), it)
+                        // 群聊通知的大图标即发送者头像，统一按昵称保存（读取处也用昵称）
+                        avatarManager.saveAvatar(r.nickname.hashCode(), it)
                     }
                 }
                 val conversation = addMessage(
@@ -428,14 +429,23 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         context: Context, tag: Tag, channel: NotifyChannel,
         conversation: Conversation, original: Notification
     ): Notification {
-        val style =
-            NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
-        if (conversation.isGroup) {
-            style.conversationTitle = conversation.name
-            style.isGroupConversation = true
-        }
-        conversation.messages.forEach { msg ->
-            style.addMessage(msg)
+        val lastMsg = conversation.messages.lastOrNull()
+        val isGroup = conversation.isGroup
+        val style: NotificationCompat.Style
+        var title: String? = null
+        var contentText: String? = null
+        if (isGroup) {
+            // 群聊：title 只显示群名；发送者信息放 contentText（「昵称: 内容」），
+            // 手机端收起正常三行布局，手环等设备取 title+text 也能看到发送者
+            val historyText = conversation.messages.joinToString("\n") { formatMessageLine(it, true) }
+            style = NotificationCompat.BigTextStyle().bigText(historyText)
+            title = conversation.name
+            contentText = lastMsg?.let { formatMessageLine(it, true) }
+        } else {
+            val messagingStyle =
+                NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
+            conversation.messages.forEach { messagingStyle.addMessage(it) }
+            style = messagingStyle
         }
         val num = conversation.messages.size
         val subtext =
@@ -461,8 +471,29 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         return createNotification(
             context, tag, channel, style,
             avatarManager.getAvatar(conversation.name.hashCode()), original, subtext,
+            title = title, text = contentText,
             shortcutInfo = shortcut
         )
+    }
+
+    /**
+     * 格式化消息发送者昵称（含昵称格式化与特别关心前缀）。
+     */
+    private fun formatDisplayName(message: Message, isGroup: Boolean): CharSequence {
+        var name = message.person.name!!
+        name = formatNicknameIfNeeded(name)
+        if (message.special && showSpecialPrefix) {
+            name = (if (isGroup) ctx.getString(R.string.special_group_prefix)
+            else ctx.getString(R.string.special_prefix)) + name
+        }
+        return name
+    }
+
+    /**
+     * 将消息格式化为「昵称: 内容」单行文本（含昵称格式化与特别关心前缀）。
+     */
+    private fun formatMessageLine(message: Message, isGroup: Boolean): String {
+        return "${formatDisplayName(message, isGroup)}: ${message.content}"
     }
 
     private fun NotificationCompat.MessagingStyle.addMessage(message: Message) {
