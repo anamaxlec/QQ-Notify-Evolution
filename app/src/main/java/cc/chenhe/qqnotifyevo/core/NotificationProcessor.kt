@@ -13,9 +13,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.service.notification.StatusBarNotification
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.StyleSpan
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
@@ -485,21 +482,16 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         val style: NotificationCompat.Style
         var title: String? = null
         var contentText: String? = null
+        var customBigView: RemoteViews? = null
         if (isGroup) {
-            // 群聊：BigTextStyle 系统渲染（全宽、顶格折行；自定义 RemoteViews 在三星被限宽）
-            // 昵称加粗用 Spannable，行间 \n 分隔
-            val sb = SpannableStringBuilder()
-            conversation.messages.forEachIndexed { i, m ->
-                if (i > 0) sb.append("\n")
-                val sender = formatDisplayName(m, true)
-                val start = sb.length
-                sb.append("$sender:")
-                sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sb.append(m.content)
-            }
-            style = NotificationCompat.BigTextStyle().bigText(sb)
+            // 群聊：收起用系统样式（title+text+大图标，手环与三星布局均正常）；
+            // 展开用自定义 RemoteViews 消息列表（彩色首字头像 + 昵称:内容）
+            style = NotificationCompat.DecoratedCustomViewStyle()
             title = conversation.name
+            // 收起用系统渲染（title=群名 + text=最后消息 + subText 未读数 + 自动时间 + 展开动画），
+            // 自定义收起视图在部分 ROM 不生效，已弃用
             contentText = lastMsg?.let { formatMessageLine(it, true) }
+            customBigView = buildGroupExpandedView(context, conversation)
         } else {
             // 私聊：MessagingStyle（发送者头像由 QQ 提供，手机端/手环均正常）
             val messagingStyle =
@@ -530,8 +522,12 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             .build()
         return createNotification(
             context, tag, channel, style,
-            avatarManager.getAvatar(conversation.name.hashCode()), original, subtext,
+            // 群聊不传大图标：三星展开容器会给右侧大图标预留宽度（约200px）导致正文被限宽；
+            // 去掉后展开正文可全宽。收起时右侧无头像（左侧企鹅图标保留）
+            if (isGroup) null else avatarManager.getAvatar(conversation.name.hashCode()),
+            original, subtext,
             title = title, text = contentText,
+            customBigView = customBigView,
             shortcutInfo = shortcut
         )
     }
@@ -539,6 +535,48 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
 
 
 
+    /**
+     * 构建群聊展开视图：首行群名（加粗）+ 消息列表。
+     * 每行两列：[昵称:（加粗）][内容]，连续同发送者的后续消息昵称列 INVISIBLE 占位，内容对齐。
+     */
+    private fun buildGroupExpandedView(
+        context: Context,
+        conversation: Conversation
+    ): RemoteViews {
+        val rv = RemoteViews(context.packageName, R.layout.notification_group_expanded)
+        // 首行显示群名（展开时系统不显示 title，需自带）
+        rv.setTextViewText(R.id.row_title, conversation.name)
+        val senderIds = intArrayOf(
+            R.id.row_sender_1, R.id.row_sender_2, R.id.row_sender_3,
+            R.id.row_sender_4, R.id.row_sender_5, R.id.row_sender_6
+        )
+        val textIds = intArrayOf(
+            R.id.row_text_1, R.id.row_text_2, R.id.row_text_3,
+            R.id.row_text_4, R.id.row_text_5, R.id.row_text_6
+        )
+        val messages = conversation.messages.takeLast(senderIds.size)
+        var lastSender: CharSequence? = null
+        for (i in senderIds.indices) {
+            if (i < messages.size) {
+                val m = messages[i]
+                val sender = formatDisplayName(m, true)
+                rv.setTextViewText(textIds[i], m.content)
+                // 昵称列始终设置文本（INVISIBLE 时文本不显示但保留宽度，内容才能对齐）
+                rv.setTextViewText(senderIds[i], "$sender:")
+                if (sender == lastSender) {
+                    // 同发送者：昵称列隐藏（保留宽度），内容对齐上一条
+                    rv.setViewVisibility(senderIds[i], View.INVISIBLE)
+                } else {
+                    rv.setViewVisibility(senderIds[i], View.VISIBLE)
+                }
+                lastSender = sender
+            } else {
+                rv.setViewVisibility(senderIds[i], View.GONE)
+                rv.setViewVisibility(textIds[i], View.GONE)
+            }
+        }
+        return rv
+    }
 
 
 
