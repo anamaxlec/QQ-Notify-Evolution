@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,8 +101,7 @@ private fun Permission(uiState: PermissionUiState, navigateUp: () -> Unit = {}) 
         Column(
             Modifier
                 .padding(padding)
-                .fillMaxWidth()
-                .clip(CardDefaults.shape)
+                .padding(horizontal = 12.dp)
                 .verticalScroll(scrollState)
         ) {
             NotificationGroup()

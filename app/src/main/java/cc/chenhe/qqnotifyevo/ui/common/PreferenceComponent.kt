@@ -16,6 +16,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Divider
@@ -80,7 +83,7 @@ internal fun PreferenceGroupInterval() {
 
 @Composable
 internal fun PreferenceDivider() {
-    Divider(modifier = Modifier.padding(horizontal = 48.dp))
+    Divider(modifier = Modifier.padding(horizontal = 76.dp))
 }
 
 @Composable
@@ -97,12 +100,27 @@ internal fun PreferenceItem(
     Row(
         modifier = modifier
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(16.dp), verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            // M3 设置项图标容器：40dp tonal 圆形容器
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         } else {
-            Spacer(modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.size(40.dp))
         }
         Column(
             modifier = Modifier

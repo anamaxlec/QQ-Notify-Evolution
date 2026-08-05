@@ -115,7 +115,6 @@ private fun MainPreference(
 ) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(text = stringResource(id = R.string.nevo_name)) }) },
-        bottomBar = { FloatingActionBar(onClick = navigateToPermissionScreen) },
     ) { padding ->
         val scrollState = rememberScrollState()
         Column(
@@ -137,39 +136,6 @@ private fun MainPreference(
             NotificationPreferenceGroup(uiState.iconStyle, onIntent = onIntent)
             PreferenceGroupInterval()
             InfoPreferenceGroup(navigateToAdvancedOptionsScreen)
-        }
-    }
-}
-
-/**
- * M3E 悬浮底栏：圆角悬浮操作栏，快捷进入必要权限。
- */
-@Composable
-private fun FloatingActionBar(onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 8.dp,
-    ) {
-        Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Rounded.Shield,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                text = stringResource(id = R.string.pref_cate_permit),
-                style = MaterialTheme.typography.titleSmall
-            )
         }
     }
 }

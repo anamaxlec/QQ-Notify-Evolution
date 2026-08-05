@@ -101,8 +101,7 @@ private fun AdvancedOptions(
         Column(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxWidth()
-                .clip(CardDefaults.shape)
+                .padding(horizontal = 12.dp)
                 .verticalScroll(scrollState)
         ) {
             NotificationGroup(
