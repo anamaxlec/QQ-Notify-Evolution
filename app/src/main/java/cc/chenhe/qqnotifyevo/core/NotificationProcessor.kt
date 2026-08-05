@@ -2,8 +2,6 @@ package cc.chenhe.qqnotifyevo.core
 
 import android.annotation.SuppressLint
 import android.app.Notification
-import android.view.View
-import android.widget.RemoteViews
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -13,9 +11,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.service.notification.StatusBarNotification
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.StyleSpan
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
@@ -402,7 +397,6 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         original: Notification,
         subtext: String? = null,
         title: String? = null, text: String? = null, ticker: String? = null,
-        customBigView: RemoteViews? = null, customContentView: RemoteViews? = null,
         shortcutInfo: ShortcutInfoCompat? = null
     ): Notification {
         val channelId = getChannelId(channel)
@@ -428,10 +422,6 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             builder.setContentText(text)
         if (ticker != null)
             builder.setTicker(ticker)
-        if (customBigView != null)
-            builder.setCustomBigContentView(customBigView)
-        if (customContentView != null)
-            builder.setCustomContentView(customContentView)
 
         setIcon(builder, tag, channel == NotifyChannel.QZONE)
 
@@ -482,26 +472,16 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     ): Notification {
         val lastMsg = conversation.messages.lastOrNull()
         val isGroup = conversation.isGroup
-        val style: NotificationCompat.Style
-        var title: String? = null
-        var contentText: String? = null
-        var customBigView: RemoteViews? = null
+        // 系统 MessagingStyle：原生渲染（昵称加粗、展开图片上移正文全宽、动画）
+        // 与 QQ/微信原生通知一致
+        val messagingStyle =
+            NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
         if (isGroup) {
-            // 群聊：收起用系统样式（title+text+大图标，手环与三星布局均正常）；
-            // 展开用自定义 RemoteViews 消息列表（彩色首字头像 + 昵称:内容）
-            style = NotificationCompat.DecoratedCustomViewStyle()
-            title = conversation.name
-            // 收起用系统渲染（title=群名 + text=最后消息 + subText 未读数 + 自动时间 + 展开动画），
-            // 自定义收起视图在部分 ROM 不生效，已弃用
-            contentText = lastMsg?.let { formatMessageLine(it, true) }
-            customBigView = buildGroupExpandedView(context, conversation)
-        } else {
-            // 私聊：MessagingStyle（发送者头像由 QQ 提供，手机端/手环均正常）
-            val messagingStyle =
-                NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
-            conversation.messages.forEach { messagingStyle.addMessage(it) }
-            style = messagingStyle
+            messagingStyle.conversationTitle = conversation.name
+            messagingStyle.isGroupConversation = true
         }
+        conversation.messages.forEach { messagingStyle.addMessage(it) }
+        val style: NotificationCompat.Style = messagingStyle
         val num = conversation.messages.size
         val subtext =
             if (num > 1) context.getString(R.string.notify_subtext_message_num, num) else null
@@ -526,8 +506,6 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         return createNotification(
             context, tag, channel, style,
             avatarManager.getAvatar(conversation.name.hashCode()), original, subtext,
-            title = title, text = contentText,
-            customBigView = customBigView,
             shortcutInfo = shortcut
         )
     }
@@ -535,59 +513,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
 
 
 
-    /**
-     * 构建群聊展开视图：首行群名（加粗）+ 消息文本列表。
-     * 每行单个 TextView（顶格，长内容自然折行）；同人后续消息全角空格缩进到昵称之后。
-     */
-    private fun buildGroupExpandedView(
-        context: Context,
-        conversation: Conversation
-    ): RemoteViews {
-        val rv = RemoteViews(context.packageName, R.layout.notification_group_expanded)
-        // 首行显示群名（展开时系统不显示 title，需自带）
-        rv.setTextViewText(R.id.row_title, conversation.name)
-        val textIds = intArrayOf(
-            R.id.row_text_1, R.id.row_text_2, R.id.row_text_3,
-            R.id.row_text_4, R.id.row_text_5, R.id.row_text_6
-        )
-        val lines = buildExpandedLines(conversation.messages.takeLast(textIds.size))
-        for (i in textIds.indices) {
-            if (i < lines.size) {
-                rv.setViewVisibility(textIds[i], View.VISIBLE)
-                rv.setTextViewText(textIds[i], lines[i])
-            } else {
-                rv.setViewVisibility(textIds[i], View.GONE)
-            }
-        }
-        return rv
-    }
 
-    /**
-     * 构造展开行文本（Spannable）：新发送者 = 「昵称:内容」昵称加粗、顶格折行；
-     * 同人后续消息 = 全角空格缩进到昵称之后（仅持续发送时出现缩进）。
-     */
-    private fun buildExpandedLines(messages: List<Message>): List<CharSequence> {
-        val result = mutableListOf<CharSequence>()
-        var lastSender: CharSequence? = null
-        for (m in messages) {
-            val sender = formatDisplayName(m, true)
-            if (sender == lastSender) {
-                val indent = "　".repeat(sender.toString().length) + ":"
-                result.add(indent + m.content)
-            } else {
-                val text = SpannableString("$sender:${m.content}")
-                // 昵称加粗（含冒号），内容正常
-                text.setSpan(
-                    StyleSpan(Typeface.BOLD),
-                    0, sender.length + 1,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-                result.add(text)
-            }
-            lastSender = sender
-        }
-        return result
-    }
 
 
 
