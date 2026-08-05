@@ -28,7 +28,9 @@ class AccessibilityMonitorService : AccessibilityService() {
             return
         val tag = NotificationProcessor.getTagFromPackageName(event.packageName.toString())
         val className = event.className.toString()
+        // QQ NT (9.x) 主界面 Activity 为 PublicFragmentActivity（SplashActivity 仅启动瞬间出现）
         if ("com.tencent.mobileqq.activity.SplashActivity" == className ||
+            "com.tencent.mobileqq.activity.PublicFragmentActivity" == className ||
             "com.dataline.activities.LiteActivity" == className
         ) {
             Intent(this, NotificationMonitorService::class.java)
