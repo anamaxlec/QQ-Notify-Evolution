@@ -6,6 +6,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
@@ -191,8 +195,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                 if (r.num == 1) {
                     // 单个消息
                     getNotifyLargeIcon(context, original)?.also {
-                        // 群聊通知的大图标即发送者头像，统一按昵称保存（读取处也用昵称）
-                        avatarManager.saveAvatar(r.nickname.hashCode(), it)
+                        // QQ NT 群聊通知的大图标为群头像，按群名保存（供通知右侧大图标使用）
+                        avatarManager.saveAvatar(r.groupName.hashCode(), it)
                     }
                 }
                 val conversation = addMessage(
@@ -200,7 +204,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                     name = r.nickname,
                     content = r.message,
                     group = r.groupName,
-                    icon = avatarManager.getAvatar(r.nickname.hashCode()),
+                    // 消息行头像：生成彩色首字头像（区分发送者、美观统一）
+                    icon = generateInitialAvatar(r.nickname),
                     contentIntent = original.contentIntent,
                     deleteIntent = original.deleteIntent,
                     special = r.special,
@@ -238,7 +243,9 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                     name = r.nickname,
                     content = r.message,
                     group = null,
-                    icon = avatarManager.getAvatar(r.nickname.hashCode()),
+                    // 消息行头像：优先使用 QQ 提供的发送者头像，无则生成彩色首字头像
+                    icon = avatarManager.getAvatar(r.nickname.hashCode())
+                        ?: generateInitialAvatar(r.nickname),
                     contentIntent = original.contentIntent,
                     deleteIntent = original.deleteIntent,
                     special = r.special,
@@ -332,6 +339,30 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
      */
     private fun getNotifyLargeIcon(context: Context, notification: Notification): Bitmap? {
         return notification.getLargeIcon()?.loadDrawable(context)?.toBitmap()
+    }
+
+    /**
+     * 生成彩色圆形首字头像（昵称首字 + 基于昵称哈希的柔和配色）。
+     * 用于消息列表中无真实头像时的统一美观头像。
+     */
+    private fun generateInitialAvatar(name: CharSequence): Bitmap {
+        val size = 96
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val hue = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
+        val color = Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.78f))
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
+        val initial = name.firstOrNull { !it.isWhitespace() }?.toString() ?: "?"
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = Color.WHITE
+            textSize = size * 0.5f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        val baseline = size / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
+        canvas.drawText(initial, size / 2f, baseline, textPaint)
+        return bmp
     }
 
     /**
@@ -465,6 +496,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         return createNotification(
             context, tag, channel, style,
             avatarManager.getAvatar(conversation.name.hashCode()), original, subtext,
+            // 手动设置 contentText（「昵称: 内容」），供手环等取 text 字段的设备识别发送者
+            text = lastMsg?.let { formatMessageLine(it, isGroup) },
             shortcutInfo = shortcut
         )
     }
