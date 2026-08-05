@@ -33,8 +33,7 @@
             android:textStyle="bold"
             android:textColor="#DE000000"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:maxWidth="144dp"
+            android:maxLines="2"
             android:paddingEnd="3dp" />
 
         <TextView
@@ -66,8 +65,7 @@
             android:textStyle="bold"
             android:textColor="#DE000000"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:maxWidth="144dp"
+            android:maxLines="2"
             android:paddingEnd="3dp" />
 
         <TextView
@@ -99,8 +97,7 @@
             android:textStyle="bold"
             android:textColor="#DE000000"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:maxWidth="144dp"
+            android:maxLines="2"
             android:paddingEnd="3dp" />
 
         <TextView
@@ -132,8 +129,7 @@
             android:textStyle="bold"
             android:textColor="#DE000000"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:maxWidth="144dp"
+            android:maxLines="2"
             android:paddingEnd="3dp" />
 
         <TextView
@@ -165,8 +161,7 @@
             android:textStyle="bold"
             android:textColor="#DE000000"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:maxWidth="144dp"
+            android:maxLines="2"
             android:paddingEnd="3dp" />
 
         <TextView
@@ -198,8 +193,7 @@
             android:textStyle="bold"
             android:textColor="#DE000000"
             android:ellipsize="end"
-            android:maxLines="1"
-            android:maxWidth="144dp"
+            android:maxLines="2"
             android:paddingEnd="3dp" />
 
         <TextView
