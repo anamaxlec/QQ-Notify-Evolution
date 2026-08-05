@@ -13,6 +13,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.service.notification.StatusBarNotification
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
@@ -560,11 +563,11 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     }
 
     /**
-     * 构造展开行文本：新发送者 = 「昵称:内容」（顶格）；
+     * 构造展开行文本（Spannable）：新发送者 = 「昵称:内容」昵称加粗、顶格折行；
      * 同人后续消息 = 全角空格缩进到昵称之后（仅持续发送时出现缩进）。
      */
-    private fun buildExpandedLines(messages: List<Message>): List<String> {
-        val result = mutableListOf<String>()
+    private fun buildExpandedLines(messages: List<Message>): List<CharSequence> {
+        val result = mutableListOf<CharSequence>()
         var lastSender: CharSequence? = null
         for (m in messages) {
             val sender = formatDisplayName(m, true)
@@ -572,7 +575,14 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                 val indent = "　".repeat(sender.toString().length) + ":"
                 result.add(indent + m.content)
             } else {
-                result.add("$sender:${m.content}")
+                val text = SpannableString("$sender:${m.content}")
+                // 昵称加粗（含冒号），内容正常
+                text.setSpan(
+                    StyleSpan(Typeface.BOLD),
+                    0, sender.length + 1,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                result.add(text)
             }
             lastSender = sender
         }
