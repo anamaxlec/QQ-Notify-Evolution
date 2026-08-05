@@ -113,10 +113,7 @@ class InnerNotificationProcessor(
         builder: NotificationCompat.Builder,
         shortcutInfo: ShortcutInfoCompat?
     ): Notification {
-        if (shortcutInfo != null) {
-            ShortcutManagerCompat.pushDynamicShortcut(ctx, shortcutInfo)
-            builder.setShortcutId(shortcutInfo.id)
-        }
+        // 临时禁用 shortcut（三星对会话通知横幅渲染透明），验证后决定
         return builder.build()
     }
 
