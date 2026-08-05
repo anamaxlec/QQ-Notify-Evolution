@@ -1,10 +1,17 @@
 package cc.chenhe.qqnotifyevo.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 
 
 @Suppress("PrivatePropertyName")
@@ -79,14 +86,28 @@ fun AppTheme(
   useDarkTheme: Boolean = isSystemInDarkTheme(),
   content: @Composable () -> Unit
 ) {
-  val colors = if (!useDarkTheme) {
-    LightColors
-  } else {
-    DarkColors
+  val context = LocalContext.current
+  // Android 12+ 使用动态颜色（Material You），低版本回退固定配色
+  val colors = when {
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+      !context.resources.configuration.isNightModeActive -> dynamicLightColorScheme(context)
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicDarkColorScheme(context)
+    !useDarkTheme -> LightColors
+    else -> DarkColors
   }
+
+  // M3E（Material 3 Expressive）大圆角形状体系
+  val shapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp),
+  )
 
   MaterialTheme(
     colorScheme = colors,
+    shapes = shapes,
     content = content
   )
 }

@@ -62,7 +62,7 @@ dependencies {
     val lifecycleVersion = "2.6.2"
 
     // compose
-    val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
     implementation(composeBom)
     androidTestImplementation(composeBom)
     implementation("androidx.compose.material3:material3")

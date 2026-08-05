@@ -397,14 +397,10 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     ): Notification {
         val channelId = getChannelId(channel)
 
-        val color = ContextCompat.getColor(
-            context,
-            if (channel == NotifyChannel.QZONE) R.color.colorQzoneIcon else R.color.colorConversationIcon
-        )
+        // 不设置 accent color：三星横幅/部分 ROM 对带 color 的通知渲染异常（透明度/着色差异）
 
         @Suppress("DEPRECATION")
         val builder = NotificationCompat.Builder(context, channelId)
-            .setColor(color)
             .setAutoCancel(true)
             .setShowWhen(true)
             .setStyle(style)
