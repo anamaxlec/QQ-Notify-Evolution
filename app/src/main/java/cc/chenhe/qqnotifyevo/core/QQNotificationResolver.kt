@@ -5,7 +5,15 @@ import timber.log.Timber
 import java.util.regex.Pattern
 
 /**
- * For com.tencent.mobileqq ver 8.9.85.12820 build 4766
+ * For com.tencent.mobileqq 9.3.30 (NT 架构, 2026-08 实测)
+ *
+ * 实测确认（模拟器 adb dumpsys --noredact）：
+ * - 单条私聊: title=昵称 / ticker=`昵称: 内容` / text=内容 —— 与旧版相同
+ * - 同人多条: title=`昵称(N条新消息)` / ticker=`昵称(N条新消息): 内容` —— 与旧版相同
+ * - 群聊: title=群名 / ticker=`群名: [特别关心]昵称: 内容` —— 与旧版相同
+ * - 多联系人消息: QQ 9.3.30 不再合并为一条（每会话独立通知），合并分支仅作兕底
+ * - 通知分组: QQ 使用系统 AUTOGROUP_SUMMARY (g:Aggregate_AlertingSection)，模块取消原始通知后组摘要自动消失
+ * - largeIcon: QQ NT 直接提供发送者头像 BITMAP（模块 AvatarManager 直接复用）
  */
 class QQNotificationResolver : NotificationResolver {
     companion object {

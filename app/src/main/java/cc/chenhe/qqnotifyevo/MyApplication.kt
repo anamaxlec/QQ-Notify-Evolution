@@ -122,7 +122,7 @@ class MyApplication : Application() {
 
         NotificationManagerCompat.from(this).apply {
             createNotificationChannelGroup(group)
-            for (channel in getNotificationChannels(this@MyApplication, false)) {
+            for (channel in getNotificationChannels(this@MyApplication)) {
                 channel.group = group.id
                 createNotificationChannel(channel)
             }

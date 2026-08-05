@@ -116,7 +116,6 @@ private fun AdvancedOptions(
             OtherGroup(
                 uiState.avatarCacheAge,
                 uiState.deleteAvatarCacheDone,
-                uiState.deleteNevoChannelDone,
                 uiState.resetUsageTipDone,
                 uiState.showInRecentApps,
                 onIntent
@@ -198,7 +197,6 @@ private fun NotificationGroup(
 private fun OtherGroup(
     avatarCacheAge: AvatarCacheAge,
     deleteAvatarCacheDone: Boolean,
-    deleteNevoChannelDone: Boolean,
     resetUsageTipDone: Boolean,
     showInRecentApps: Boolean,
     onIntent: (AdvancedOptionsIntent) -> Unit
@@ -233,19 +231,6 @@ private fun OtherGroup(
             button = {
                 AnimatedVisibility(visible = deleteAvatarCacheDone) {
                     OperationDoneTip(text = stringResource(id = R.string.pref_delete_avatar_cache_done))
-                }
-            }
-        )
-        PreferenceDivider()
-        // 删除 Nevo 通知渠道
-        PreferenceItem(
-            title = stringResource(id = R.string.pref_delete_nevo_channel),
-            icon = Icons.Rounded.BookmarkRemove,
-            enabled = !deleteNevoChannelDone,
-            onClick = { onIntent(AdvancedOptionsIntent.DeleteNevoChannel) },
-            button = {
-                AnimatedVisibility(visible = deleteNevoChannelDone) {
-                    OperationDoneTip(text = stringResource(id = R.string.pref_delete_nevo_channel_done))
                 }
             }
         )

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) :
-    MviAndroidViewModel<Unit, Unit>(application, Unit()) {
+    MviAndroidViewModel<Unit, Unit>(application, Unit) {
 
     var showInRecent: Boolean = PREFERENCE_SHOW_IN_RECENT_APPS_DEFAULT
         private set

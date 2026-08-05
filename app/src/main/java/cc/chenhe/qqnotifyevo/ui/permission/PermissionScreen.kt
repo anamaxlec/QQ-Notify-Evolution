@@ -61,7 +61,6 @@ import cc.chenhe.qqnotifyevo.ui.common.PreferenceGroupInterval
 import cc.chenhe.qqnotifyevo.ui.common.PreferenceItem
 import cc.chenhe.qqnotifyevo.ui.common.permission.rememberNotificationPermissionState
 import cc.chenhe.qqnotifyevo.ui.theme.AppTheme
-import cc.chenhe.qqnotifyevo.utils.Mode
 import timber.log.Timber
 
 private const val TAG = "PermissionScreen"
@@ -105,19 +104,17 @@ private fun Permission(uiState: PermissionUiState, navigateUp: () -> Unit = {}) 
                 .clip(CardDefaults.shape)
                 .verticalScroll(scrollState)
         ) {
-            NotificationGroup(uiState.mode)
+            NotificationGroup()
             PreferenceGroupInterval()
-            if (uiState.mode == Mode.Legacy) {
-                LegacyModeGroup(uiState.notificationAccess, uiState.accessibility)
-                PreferenceGroupInterval()
-            }
+            LegacyModeGroup(uiState.notificationAccess, uiState.accessibility)
+            PreferenceGroupInterval()
             BatteryGroup(uiState.ignoreBatteryOptimize, uiState.unusedAppRestrictionsEnabled)
         }
     }
 }
 
 @Composable
-private fun NotificationGroup(mode: Mode) {
+private fun NotificationGroup() {
     var showEnableNotificationGuideDialog by remember { mutableStateOf(false) }
     if (showEnableNotificationGuideDialog) {
         EnableNotificationGuideDialog { showEnableNotificationGuideDialog = false }
@@ -136,10 +133,7 @@ private fun NotificationGroup(mode: Mode) {
             description = if (notificationPermissionState.isGranted) {
                 stringResource(id = R.string.pref_send_notification_permission_allow)
             } else {
-                when (mode) {
-                    Mode.Nevo -> stringResource(R.string.pref_send_notification_permission_deny)
-                    Mode.Legacy -> stringResource(R.string.pref_send_notification_permission_deny_legacy)
-                }
+                stringResource(R.string.pref_send_notification_permission_deny_legacy)
             },
             enabled = notificationPermissionState.isGranted.not(),
             onClick = {

@@ -10,7 +10,6 @@ import cc.chenhe.qqnotifyevo.MyApplication
 import cc.chenhe.qqnotifyevo.R
 import cc.chenhe.qqnotifyevo.core.AvatarManager
 import cc.chenhe.qqnotifyevo.ui.common.MviAndroidViewModel
-import cc.chenhe.qqnotifyevo.utils.ACTION_DELETE_NEVO_CHANNEL
 import cc.chenhe.qqnotifyevo.utils.AvatarCacheAge
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_AVATAR_CACHE_AGE
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_AVATAR_CACHE_AGE_DEFAULT
@@ -27,8 +26,6 @@ import cc.chenhe.qqnotifyevo.utils.PREFERENCE_SHOW_SPECIAL_PREFIX_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_SPECIAL_GROUP_CHANNEL
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_SPECIAL_GROUP_CHANNEL_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.SpecialGroupChannel
-import cc.chenhe.qqnotifyevo.utils.USAGE_TIP_NEVO_MULTI_MESSAGE
-import cc.chenhe.qqnotifyevo.utils.USAGE_TIP_NEVO_MULTI_MESSAGE_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.dataStore
 import cc.chenhe.qqnotifyevo.utils.describeFileSize
 import cc.chenhe.qqnotifyevo.utils.getAvatarCachePeriod
@@ -46,7 +43,6 @@ data class AdvancedOptionsUiState(
     val nicknameFormat: String = PREFERENCE_NICKNAME_FORMAT_DEFAULT,
     val avatarCacheAge: AvatarCacheAge = PREFERENCE_AVATAR_CACHE_AGE_DEFAULT,
     val deleteAvatarCacheDone: Boolean = false,
-    val deleteNevoChannelDone: Boolean = false,
     val resetUsageTipDone: Boolean = false,
     val showInRecentApps: Boolean = PREFERENCE_SHOW_IN_RECENT_APPS_DEFAULT,
     val enableLog: Boolean = PREFERENCE_ENABLE_LOG_DEFAULT,
@@ -60,7 +56,6 @@ sealed interface AdvancedOptionsIntent {
     data class SetNicknameFormat(val format: String) : AdvancedOptionsIntent
     data class SetAvatarCacheAge(val avatarCacheAge: AvatarCacheAge) : AdvancedOptionsIntent
     data object DeleteAvatarCache : AdvancedOptionsIntent
-    data object DeleteNevoChannel : AdvancedOptionsIntent
     data object ResetUsageTips : AdvancedOptionsIntent
     data class SetShowInRecentApps(val v: Boolean) : AdvancedOptionsIntent
     data class SetEnableLog(val v: Boolean) : AdvancedOptionsIntent
@@ -143,20 +138,7 @@ class AdvancedOptionsViewModel(application: Application) :
                 }
             }
 
-            AdvancedOptionsIntent.DeleteNevoChannel -> {
-                ctx.sendBroadcast(Intent(ACTION_DELETE_NEVO_CHANNEL))
-                _uiState.getAndUpdate { it.copy(deleteNevoChannelDone = true) }
-                viewModelScope.launch {
-                    delay(TOAST_DURATION)
-                    _uiState.getAndUpdate { it.copy(deleteNevoChannelDone = false) }
-                }
-            }
-
             AdvancedOptionsIntent.ResetUsageTips -> {
-                setBoolPreference(
-                    USAGE_TIP_NEVO_MULTI_MESSAGE,
-                    USAGE_TIP_NEVO_MULTI_MESSAGE_DEFAULT
-                )
                 _uiState.getAndUpdate { it.copy(resetUsageTipDone = true) }
                 viewModelScope.launch {
                     delay(TOAST_DURATION)

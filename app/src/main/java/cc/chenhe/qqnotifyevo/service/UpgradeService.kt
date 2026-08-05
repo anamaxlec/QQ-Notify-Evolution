@@ -5,8 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.edit
 import androidx.core.os.UserManagerCompat
 import androidx.datastore.preferences.core.edit
@@ -152,7 +154,12 @@ class UpgradeService : LifecycleService() {
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .build()
-            startForeground(NOTIFY_ID_UPGRADE, notify)
+            ServiceCompat.startForeground(
+                this,
+                NOTIFY_ID_UPGRADE,
+                notify,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
 
             lifecycleScope.launch {
                 val old = intent!!.getLongExtra(EXTRA_OLD_VERSION, -10)
