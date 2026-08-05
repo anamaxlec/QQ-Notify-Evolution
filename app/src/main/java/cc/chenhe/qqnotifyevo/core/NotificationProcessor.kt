@@ -522,10 +522,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             .build()
         return createNotification(
             context, tag, channel, style,
-            // 群聊展开视图去掉大图标：三星会把大图标放在展开内容右侧挤压正文宽度，
-            // 去掉后长文本可顶满右侧全宽（私聊保留发送者头像）
-            if (isGroup) null else avatarManager.getAvatar(conversation.name.hashCode()),
-            original, subtext,
+            avatarManager.getAvatar(conversation.name.hashCode()), original, subtext,
             title = title, text = contentText,
             customBigView = customBigView,
             shortcutInfo = shortcut
