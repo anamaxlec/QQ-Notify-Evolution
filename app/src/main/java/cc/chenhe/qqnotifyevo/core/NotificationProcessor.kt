@@ -13,6 +13,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.service.notification.StatusBarNotification
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.content.ContextCompat
@@ -533,8 +536,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
 
 
     /**
-     * 构建群聊展开视图：首行群名（加粗）+ 消息列表。
-     * 每行两列：[昵称:（加粗）][内容]，连续同发送者的后续消息昵称列 INVISIBLE 占位，内容对齐。
+     * 构建群聊展开视图：首行群名（加粗）+ 消息文本列表。
+     * 每行单个 TextView（顶格，长内容自然折行）；同人后续消息全角空格缩进到昵称之后。
      */
     private fun buildGroupExpandedView(
         context: Context,
@@ -543,36 +546,47 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         val rv = RemoteViews(context.packageName, R.layout.notification_group_expanded)
         // 首行显示群名（展开时系统不显示 title，需自带）
         rv.setTextViewText(R.id.row_title, conversation.name)
-        val senderIds = intArrayOf(
-            R.id.row_sender_1, R.id.row_sender_2, R.id.row_sender_3,
-            R.id.row_sender_4, R.id.row_sender_5, R.id.row_sender_6
-        )
         val textIds = intArrayOf(
             R.id.row_text_1, R.id.row_text_2, R.id.row_text_3,
             R.id.row_text_4, R.id.row_text_5, R.id.row_text_6
         )
-        val messages = conversation.messages.takeLast(senderIds.size)
-        var lastSender: CharSequence? = null
-        for (i in senderIds.indices) {
-            if (i < messages.size) {
-                val m = messages[i]
-                val sender = formatDisplayName(m, true)
-                rv.setTextViewText(textIds[i], m.content)
-                // 昵称列始终设置文本（INVISIBLE 时文本不显示但保留宽度，内容才能对齐）
-                rv.setTextViewText(senderIds[i], "$sender:")
-                if (sender == lastSender) {
-                    // 同发送者：昵称列隐藏（保留宽度），内容对齐上一条
-                    rv.setViewVisibility(senderIds[i], View.INVISIBLE)
-                } else {
-                    rv.setViewVisibility(senderIds[i], View.VISIBLE)
-                }
-                lastSender = sender
+        val lines = buildExpandedLines(conversation.messages.takeLast(textIds.size))
+        for (i in textIds.indices) {
+            if (i < lines.size) {
+                rv.setViewVisibility(textIds[i], View.VISIBLE)
+                rv.setTextViewText(textIds[i], lines[i])
             } else {
-                rv.setViewVisibility(senderIds[i], View.GONE)
                 rv.setViewVisibility(textIds[i], View.GONE)
             }
         }
         return rv
+    }
+
+    /**
+     * 构造展开行文本（Spannable）：新发送者 = 「昵称:内容」昵称加粗、顶格折行；
+     * 同人后续消息 = 全角空格缩进到昵称之后（仅持续发送时出现缩进）。
+     */
+    private fun buildExpandedLines(messages: List<Message>): List<CharSequence> {
+        val result = mutableListOf<CharSequence>()
+        var lastSender: CharSequence? = null
+        for (m in messages) {
+            val sender = formatDisplayName(m, true)
+            if (sender == lastSender) {
+                val indent = "　".repeat(sender.toString().length) + ":"
+                result.add(indent + m.content)
+            } else {
+                val text = SpannableString("$sender:${m.content}")
+                // 昵称加粗（含冒号），内容正常
+                text.setSpan(
+                    StyleSpan(Typeface.BOLD),
+                    0, sender.length + 1,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                result.add(text)
+            }
+            lastSender = sender
+        }
+        return result
     }
 
 
