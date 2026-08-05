@@ -63,8 +63,6 @@ import cc.chenhe.qqnotifyevo.ui.theme.AppTheme
 import cc.chenhe.qqnotifyevo.utils.GITHUB_URL
 import cc.chenhe.qqnotifyevo.utils.IconStyle
 import cc.chenhe.qqnotifyevo.utils.MANUAL_URL
-import cc.chenhe.qqnotifyevo.utils.Mode
-import cc.chenhe.qqnotifyevo.utils.Mode.*
 import cc.chenhe.qqnotifyevo.utils.getVersion
 import timber.log.Timber
 
@@ -95,7 +93,7 @@ fun MainPreferenceScreen(
 @Preview
 fun MainPreferencePreview() {
     AppTheme {
-        MainPreference(MainPreferenceUiState(mode = Legacy))
+        MainPreference(MainPreferenceUiState())
     }
 }
 
@@ -118,34 +116,16 @@ private fun MainPreference(
                 .clip(CardDefaults.shape)
                 .verticalScroll(scrollState)
         ) {
-            if (uiState.showNevoNotInstalledDialog) {
-                AlertDialog(
-                    title = { Text(text = stringResource(id = R.string.tip)) },
-                    text = { Text(text = stringResource(id = R.string.main_nevo_not_install)) },
-                    onDismissRequest = {
-                        onIntent(MainPreferenceIntent.ShowNevoNotInstalledDialog(false))
-                    },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            onIntent(MainPreferenceIntent.ShowNevoNotInstalledDialog(false))
-                        }) {
-                            Text(text = stringResource(id = R.string.confirm))
-                        }
-                    }
-                )
-            }
-
             WarningCards(
                 uiState.showUnsupportedAppWarning,
                 isServiceRunning = uiState.isServiceRunning,
-                mode = uiState.mode,
                 onIntent = onIntent,
                 navigateToPermissionScreen = navigateToPermissionScreen,
             )
 
-            BasePreferenceGroup(uiState.mode, onIntent, navigateToPermissionScreen)
+            BasePreferenceGroup(onIntent, navigateToPermissionScreen)
             PreferenceGroupInterval()
-            NotificationPreferenceGroup(uiState.mode, uiState.iconStyle, onIntent = onIntent)
+            NotificationPreferenceGroup(uiState.iconStyle, onIntent = onIntent)
             PreferenceGroupInterval()
             InfoPreferenceGroup(navigateToAdvancedOptionsScreen)
         }
@@ -156,7 +136,6 @@ private fun MainPreference(
 private fun WarningCards(
     unsupportedAppDetected: Boolean,
     isServiceRunning: Boolean,
-    mode: Mode,
     onIntent: (MainPreferenceIntent) -> Unit,
     navigateToPermissionScreen: () -> Unit,
 ) {
@@ -187,13 +166,10 @@ private fun WarningCards(
 
     // 服务未运行
     AnimatedVisibility(visible = !isServiceRunning) {
-        when (mode) {
-            Nevo -> NevoServiceWarningCard(Modifier.padding(space), onIntent)
-            Legacy -> LegacyNotificationMonitorServiceWarningCard(
-                Modifier.padding(space),
-                navigateToPermissionScreen,
-            )
-        }
+        LegacyNotificationMonitorServiceWarningCard(
+            Modifier.padding(space),
+            navigateToPermissionScreen,
+        )
     }
 }
 
@@ -250,32 +226,6 @@ private fun NotificationPermissionWarningCard(
 
 @Composable
 @Preview
-private fun NevoServiceWarningCard(
-    modifier: Modifier = Modifier,
-    onIntent: (MainPreferenceIntent) -> Unit = {},
-) {
-    val ctx = LocalContext.current
-    ErrorCard(
-        title = stringResource(id = R.string.nevo_service_card_title),
-        description = stringResource(id = R.string.nevo_service_card_text),
-        button = {
-            TextButton(
-                onClick = {
-                    if (!startNevoApp(ctx)) {
-                        onIntent(MainPreferenceIntent.ShowNevoNotInstalledDialog(true))
-                    }
-                },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
-            ) {
-                Text(text = stringResource(id = R.string.nevo_service_card_button))
-            }
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-@Preview
 private fun LegacyNotificationMonitorServiceWarningCard(
     modifier: Modifier = Modifier,
     navigateToPermissionScreen: () -> Unit = {},
@@ -292,27 +242,6 @@ private fun LegacyNotificationMonitorServiceWarningCard(
             }
         },
         modifier = modifier,
-    )
-}
-
-@Composable
-private fun ModeSelectionDialog(
-    currentMode: Mode,
-    onDismiss: () -> Unit,
-    onConfirm: (Mode) -> Unit
-) {
-    val modes = values().toList()
-    val titles = modes.map { stringResource(id = it.strId) }
-    var selectedIndex by remember { mutableIntStateOf(modes.indexOf(currentMode)) }
-
-    SingleSelectionDialog(
-        title = stringResource(id = R.string.pref_mode),
-        icon = { Icon(Icons.Rounded.Extension, contentDescription = null) },
-        data = titles,
-        currentSelectedIndex = selectedIndex,
-        onSelected = { selectedIndex = it },
-        onDismiss = onDismiss,
-        onConfirm = { onConfirm(modes[selectedIndex]) },
     )
 }
 
@@ -339,30 +268,10 @@ private fun IconStyleSelectionDialog(
 
 @Composable
 private fun BasePreferenceGroup(
-    mode: Mode,
     onIntent: (MainPreferenceIntent) -> Unit,
     navigateToPermissionScreen: () -> Unit,
 ) {
-    var showModeSelectionDialog by remember { mutableStateOf(false) }
-    if (showModeSelectionDialog) {
-        ModeSelectionDialog(
-            currentMode = mode,
-            onDismiss = { showModeSelectionDialog = false },
-            onConfirm = { newMode ->
-                onIntent(MainPreferenceIntent.SetMode(newMode))
-                showModeSelectionDialog = false
-            },
-        )
-    }
     PreferenceGroup(groupTitle = stringResource(id = R.string.pref_cate_base)) {
-        PreferenceItem(
-            title = stringResource(id = R.string.pref_mode),
-            icon = Icons.Rounded.Extension,
-            description = stringResource(id = mode.strId),
-            onClick = { showModeSelectionDialog = true }
-        )
-
-        PreferenceDivider()
         PreferenceItem(
             title = stringResource(id = R.string.pref_cate_permit),
             icon = Icons.Rounded.Shield,
@@ -373,7 +282,6 @@ private fun BasePreferenceGroup(
 
 @Composable
 private fun NotificationPreferenceGroup(
-    mode: Mode,
     iconStyle: IconStyle,
     onIntent: (MainPreferenceIntent) -> Unit,
 ) {
@@ -389,29 +297,19 @@ private fun NotificationPreferenceGroup(
         )
     }
     PreferenceGroup(groupTitle = stringResource(id = R.string.pref_cate_notify)) {
-        val notificationSettingDescribe = when (mode) {
-            Nevo -> stringResource(id = R.string.pref_notify_nevo_summary)
-            Legacy -> stringResource(id = R.string.pref_notify_system_summary)
-        }
         val ctx = LocalContext.current
         PreferenceItem(
             title = stringResource(id = R.string.pref_notify),
-            description = notificationSettingDescribe,
+            description = stringResource(id = R.string.pref_notify_system_summary),
             icon = Icons.Rounded.EditNotifications,
             onClick = {
-                val pkgName = when (mode) {
-                    Nevo -> "com.oasisfeng.nevo"
-                    Legacy -> ctx.packageName
-                }
                 val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                    putExtra(Settings.EXTRA_APP_PACKAGE, pkgName)
+                    putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
                 }
                 try {
                     ctx.startActivity(intent)
                 } catch (e: ActivityNotFoundException) {
-                    if (mode == Nevo) {
-                        onIntent(MainPreferenceIntent.ShowNevoNotInstalledDialog(true))
-                    }
+                    Timber.tag(TAG).w(e, "failed to open notification settings")
                 }
             },
         )
@@ -487,19 +385,5 @@ private fun openUrl(context: Context, url: String) {
         }
     } catch (e: Exception) {
         Toast.makeText(context, "找不到浏览器", Toast.LENGTH_SHORT).show()
-    }
-}
-
-private fun startNevoApp(context: Context): Boolean {
-    return try {
-        Intent().let {
-            it.action = Intent.ACTION_MAIN
-            it.addCategory(Intent.CATEGORY_LAUNCHER)
-            it.setPackage("com.oasisfeng.nevo")
-            context.startActivity(it)
-        }
-        true
-    } catch (e: Exception) {
-        false
     }
 }

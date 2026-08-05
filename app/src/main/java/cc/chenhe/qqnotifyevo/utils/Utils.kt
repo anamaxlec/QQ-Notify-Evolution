@@ -13,11 +13,6 @@ import java.io.File
 // Intent Action
 //-----------------------------------------------------------
 
-const val ACTION_DELETE_NEVO_CHANNEL = "deleteNevoChannel"
-
-/** 不再显示关于 Nevo模式下遇到合并消息的使用提示。此 ACTION 用于注册静态接收器。 */
-const val ACTION_MULTI_MSG_DONT_SHOW = "dnotShowNevoMultiMsgTips"
-
 /** 应用更新迁移数据完成的广播。 */
 const val ACTION_APPLICATION_UPGRADE_COMPLETE = "applicationUpgradeComplete"
 
@@ -28,9 +23,6 @@ const val NOTIFY_GROUP_CHANNEL_ID = "QQ_Group"
 const val NOTIFY_QZONE_CHANNEL_ID = "QQ_Zone"
 const val NOTIFY_SELF_TIPS_CHANNEL_ID = "Tips"
 const val NOTIFY_SELF_FOREGROUND_SERVICE_CHANNEL_ID = "ForegroundService"
-
-/** Nevo 模式下检测到合并消息的提示。 */
-const val NOTIFY_ID_MULTI_MSG = 100
 
 /** 升级前台服务的通知 */
 const val NOTIFY_ID_UPGRADE = 101
@@ -72,9 +64,7 @@ fun getChannelId(channel: NotifyChannel): String = when (channel) {
 /**
  * 创建通知渠道。仅创建渠道实例，未注册到系统。
  */
-fun getNotificationChannels(context: Context, nevo: Boolean): List<NotificationChannel> {
-    val prefix = if (nevo) context.getString(R.string.notify_nevo_prefix) else ""
-
+fun getNotificationChannels(context: Context): List<NotificationChannel> {
     val att = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_NOTIFICATION)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -82,7 +72,7 @@ fun getNotificationChannels(context: Context, nevo: Boolean): List<NotificationC
 
     val friendChannel = NotificationChannel(
         NOTIFY_FRIEND_CHANNEL_ID,
-        prefix + context.getString(R.string.notify_friend_channel_name),
+        context.getString(R.string.notify_friend_channel_name),
         NotificationManager.IMPORTANCE_HIGH
     ).apply {
         description = context.getString(R.string.notify_friend_channel_des)
@@ -93,7 +83,7 @@ fun getNotificationChannels(context: Context, nevo: Boolean): List<NotificationC
 
     val friendSpecialChannel = NotificationChannel(
         NOTIFY_FRIEND_SPECIAL_CHANNEL_ID,
-        prefix + context.getString(R.string.notify_friend_special_channel_name),
+        context.getString(R.string.notify_friend_special_channel_name),
         NotificationManager.IMPORTANCE_HIGH
     ).apply {
         description = context.getString(R.string.notify_friend_special_channel_des)
@@ -104,7 +94,7 @@ fun getNotificationChannels(context: Context, nevo: Boolean): List<NotificationC
 
     val groupChannel = NotificationChannel(
         NOTIFY_GROUP_CHANNEL_ID,
-        prefix + context.getString(R.string.notify_group_channel_name),
+        context.getString(R.string.notify_group_channel_name),
         NotificationManager.IMPORTANCE_HIGH
     ).apply {
         description = context.getString(R.string.notify_group_channel_des)
@@ -115,7 +105,7 @@ fun getNotificationChannels(context: Context, nevo: Boolean): List<NotificationC
 
     val qzoneChannel = NotificationChannel(
         NOTIFY_QZONE_CHANNEL_ID,
-        prefix + context.getString(R.string.notify_qzone_channel_name),
+        context.getString(R.string.notify_qzone_channel_name),
         NotificationManager.IMPORTANCE_DEFAULT
     ).apply {
         description = context.getString(R.string.notify_qzone_channel_des)

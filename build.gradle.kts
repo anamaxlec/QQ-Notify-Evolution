@@ -1,24 +1,17 @@
 import java.io.FileWriter
 
 plugins {
-    id("com.android.application") version "8.1.3" apply false
+    id("com.android.application") version "8.13.0" apply false
 
-    // must correspond to compose compiler extension version:
-    // https://developer.android.com/jetpack/androidx/releases/compose-kotlin#pre-release_kotlin_compatibility
-    id("org.jetbrains.kotlin.android") version "1.9.10" apply false
+    // Kotlin 2.0+ 内置 Compose 编译器，需要应用此插件
+    id("org.jetbrains.kotlin.android") version "2.2.21" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.21" apply false
 }
 
 allprojects {
     repositories {
         google()
         mavenCentral()
-        @Suppress("DEPRECATION")
-        //noinspection JcenterRepositoryObsolete
-        jcenter {
-            content {
-                includeModule("com.oasisfeng.nevo", "sdk")
-            }
-        }
     }
 }
 

@@ -12,13 +12,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.lifecycleScope
 import cc.chenhe.qqnotifyevo.core.InnerNotificationProcessor
-import cc.chenhe.qqnotifyevo.utils.Mode
-import cc.chenhe.qqnotifyevo.utils.PREFERENCE_MODE
 import cc.chenhe.qqnotifyevo.utils.Tag
-import cc.chenhe.qqnotifyevo.utils.dataStore
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 
 class NotificationMonitorService : NotificationListenerService(),
@@ -43,7 +37,6 @@ class NotificationMonitorService : NotificationListenerService(),
 
     private lateinit var lifecycleRegistry: LifecycleRegistry
     private lateinit var ctx: Context
-    private lateinit var mode: Mode
 
     private lateinit var processor: InnerNotificationProcessor
 
@@ -56,14 +49,6 @@ class NotificationMonitorService : NotificationListenerService(),
         ctx = this
         Timber.tag(TAG).v("Service - onCreate")
         lifecycleRegistry = LifecycleRegistry(this).apply { currentState = Lifecycle.State.CREATED }
-        mode = runBlocking {
-            Mode.fromValue(ctx.dataStore.data.first()[PREFERENCE_MODE])
-        }
-        lifecycleScope.launch {
-            ctx.dataStore.data.collect { pref ->
-                mode = Mode.fromValue(pref[PREFERENCE_MODE])
-            }
-        }
 
         processor = InnerNotificationProcessor(this, this, lifecycleScope)
     }
@@ -82,9 +67,6 @@ class NotificationMonitorService : NotificationListenerService(),
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        if (mode != Mode.Legacy) {
-            return Service.START_STICKY
-        }
         if (intent?.hasExtra("tag") == true) {
             (intent.getStringExtra("tag") ?: Tag.UNKNOWN.name)
                 .let { Tag.valueOf(it) }
@@ -104,11 +86,6 @@ class NotificationMonitorService : NotificationListenerService(),
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         Timber.tag(TAG).v("Detect notification from ${sbn.packageName}.")
-
-        if (mode != Mode.Legacy) {
-            Timber.tag(TAG).d("Not in legacy mode, skip.")
-            return
-        }
         processor.resolveNotification(ctx, sbn.packageName, sbn)
     }
 
@@ -117,7 +94,7 @@ class NotificationMonitorService : NotificationListenerService(),
         rankingMap: RankingMap?,
         reason: Int
     ) {
-        if (sbn == null || mode != Mode.Legacy) {
+        if (sbn == null) {
             return
         }
         processor.onNotificationRemoved(sbn, reason)
@@ -125,4 +102,3 @@ class NotificationMonitorService : NotificationListenerService(),
     }
 
 }
-

@@ -56,17 +56,9 @@ import cc.chenhe.qqnotifyevo.ui.main.MainPreferenceScreen
 import cc.chenhe.qqnotifyevo.ui.permission.PermissionScreen
 import cc.chenhe.qqnotifyevo.ui.theme.AppTheme
 import cc.chenhe.qqnotifyevo.utils.ACTION_APPLICATION_UPGRADE_COMPLETE
-import cc.chenhe.qqnotifyevo.utils.ACTION_MULTI_MSG_DONT_SHOW
 
 class MainActivity : ComponentActivity() {
     companion object {
-        /**
-         * 由 Nevo 模式下检测到合并消息所发出使用提示的通知跳转过来。
-         *
-         * 值为 [Boolean] 类型 = true.
-         */
-        const val EXTRA_NEVO_MULTI_MSG = "nevo_multi_msg"
-
         private const val ENTER_TRANSACTION = 200
         private const val EXIT_TRANSACTION = 200
     }
@@ -102,29 +94,15 @@ class MainActivity : ComponentActivity() {
                 if (upgrading) {
                     MigratingData()
                 } else {
-                    Frame(viewModel)
+                    Frame()
                 }
             }
-        }
-
-        showNevoMultiMsgDialogIfNeeded(intent)
-    }
-
-    override fun onNewIntent(newIntent: Intent?) {
-        super.onNewIntent(newIntent)
-        showNevoMultiMsgDialogIfNeeded(newIntent)
-    }
-
-    private fun showNevoMultiMsgDialogIfNeeded(intent: Intent?) {
-        if (intent?.extras?.getBoolean(EXTRA_NEVO_MULTI_MSG, false) == true) {
-            viewModel.sendIntent(MainViewIntent.ShowMultiMessageWarning(true))
         }
     }
 
     @Composable
-    private fun Frame(modelView: MainViewModel) {
+    private fun Frame() {
         val navController = rememberNavController()
-        val uiState by modelView.uiState.collectAsStateWithLifecycle()
         NavHost(
             navController = navController, startDestination = "main",
             enterTransition = {
@@ -156,40 +134,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (uiState.showMultiMessageWarning) {
-            val ctx = LocalContext.current
-            AlertDialog(
-                title = { Text(text = stringResource(id = R.string.tip)) },
-                icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-                text = { Text(text = stringResource(id = R.string.multi_msg_dialog)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        viewModel.sendIntent(MainViewIntent.ChangeToLegacyMode)
-                        dismissMultiMessageDialog()
-                    }) {
-                        Text(text = stringResource(id = R.string.multi_msg_dialog_positive))
-                    }
-                },
-                dismissButton = {
-                    Row {
-                        // 下次再说
-                        TextButton(onClick = { dismissMultiMessageDialog() }) {
-                            Text(text = stringResource(id = R.string.multi_msg_dialog_neutral))
-                        }
-                        // 不再提示
-                        TextButton(onClick = {
-                            Intent(this@MainActivity, StaticReceiver::class.java).also {
-                                it.action = ACTION_MULTI_MSG_DONT_SHOW
-                            }.also { intent -> ctx.sendBroadcast(intent) }
-                            dismissMultiMessageDialog()
-                        }) {
-                            Text(text = stringResource(id = R.string.dont_show))
-                        }
-                    }
-                },
-                onDismissRequest = { dismissMultiMessageDialog() },
-            )
-        }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -220,10 +164,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun dismissMultiMessageDialog() {
-        viewModel.sendIntent(MainViewIntent.ShowMultiMessageWarning(false))
     }
 
     @Deprecated("Deprecated in Java")

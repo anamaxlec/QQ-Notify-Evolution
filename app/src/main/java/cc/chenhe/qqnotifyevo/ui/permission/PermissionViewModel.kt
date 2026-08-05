@@ -11,16 +11,10 @@ import androidx.core.content.UnusedAppRestrictionsConstants
 import androidx.lifecycle.viewModelScope
 import cc.chenhe.qqnotifyevo.service.AccessibilityMonitorService
 import cc.chenhe.qqnotifyevo.ui.common.MviAndroidViewModel
-import cc.chenhe.qqnotifyevo.utils.Mode
-import cc.chenhe.qqnotifyevo.utils.PREFERENCE_MODE
-import cc.chenhe.qqnotifyevo.utils.dataStore
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.getAndUpdate
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 data class PermissionUiState(
-    val mode: Mode = Mode.Legacy,
     val ignoreBatteryOptimize: Boolean? = null,
     val unusedAppRestrictionsEnabled: Boolean? = null,
     val notificationAccess: Boolean? = null,
@@ -29,14 +23,6 @@ data class PermissionUiState(
 
 class PermissionViewModel(application: Application) :
     MviAndroidViewModel<PermissionUiState, Unit>(application, PermissionUiState()) {
-
-    init {
-        viewModelScope.launch {
-            application.dataStore.data.map { it[PREFERENCE_MODE] }.collectLatest { newMode ->
-                _uiState.getAndUpdate { it.copy(mode = Mode.fromValue(newMode)) }
-            }
-        }
-    }
 
     override suspend fun handleViewIntent(intent: Unit) {
     }

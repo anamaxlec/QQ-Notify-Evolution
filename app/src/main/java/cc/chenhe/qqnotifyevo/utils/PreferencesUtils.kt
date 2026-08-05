@@ -18,7 +18,6 @@ import androidx.preference.PreferenceManager
 import cc.chenhe.qqnotifyevo.R
 
 enum class Mode(val v: Int, @StringRes val strId: Int) {
-    Nevo(1, R.string.pref_mode_nevo),
     Legacy(2, R.string.pref_mode_legacy);
 
     companion object {
@@ -67,21 +66,6 @@ enum class AvatarCacheAge(val v: Long, @StringRes val strId: Int) {
 private fun sp(context: Context): SharedPreferences = PreferenceManager
     .getDefaultSharedPreferences(context.createDeviceProtectedStorageContext())
 
-// ---------------------------------------------------------
-// Tips
-// ---------------------------------------------------------
-private const val PREF_NEVO_MULTI_MSG_TIP = "tip_nevo_multi_msg"
-
-
-fun nevoMultiMsgTip(context: Context, shouldShow: Boolean) {
-    sp(context).edit {
-        putBoolean(PREF_NEVO_MULTI_MSG_TIP, shouldShow)
-    }
-}
-
-fun nevoMultiMsgTip(context: Context): Boolean =
-    sp(context).getBoolean(PREF_NEVO_MULTI_MSG_TIP, true)
-
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -102,8 +86,6 @@ const val PREFERENCE_SHOW_IN_RECENT_APPS_DEFAULT = true
 val PREFERENCE_ENABLE_LOG = booleanPreferencesKey("enable_log")
 const val PREFERENCE_ENABLE_LOG_DEFAULT = false
 
-val USAGE_TIP_NEVO_MULTI_MESSAGE = booleanPreferencesKey("show_nevo_multi_message_tip")
-const val USAGE_TIP_NEVO_MULTI_MESSAGE_DEFAULT = true
 val USAGE_SHOW_UNSUPPORTED_APP_WARNING = booleanPreferencesKey("show_unsupported_app_warning")
 const val USAGE_SHOW_UNSUPPORTED_APP_WARNING_DEFAULT = true
 

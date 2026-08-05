@@ -18,7 +18,6 @@ import cc.chenhe.qqnotifyevo.R
 import cc.chenhe.qqnotifyevo.utils.ACTION_APPLICATION_UPGRADE_COMPLETE
 import cc.chenhe.qqnotifyevo.utils.AvatarCacheAge
 import cc.chenhe.qqnotifyevo.utils.IconStyle
-import cc.chenhe.qqnotifyevo.utils.Mode
 import cc.chenhe.qqnotifyevo.utils.NOTIFY_ID_UPGRADE
 import cc.chenhe.qqnotifyevo.utils.NOTIFY_SELF_FOREGROUND_SERVICE_CHANNEL_ID
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_AVATAR_CACHE_AGE
@@ -27,7 +26,6 @@ import cc.chenhe.qqnotifyevo.utils.PREFERENCE_ENABLE_LOG_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_FORMAT_NICKNAME
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_FORMAT_NICKNAME_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_ICON
-import cc.chenhe.qqnotifyevo.utils.PREFERENCE_MODE
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_NICKNAME_FORMAT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_NICKNAME_FORMAT_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_SHOW_IN_RECENT_APPS
@@ -224,13 +222,6 @@ class UpgradeService : LifecycleService() {
         val sp = PreferenceManager
             .getDefaultSharedPreferences(ctx.createDeviceProtectedStorageContext())
         ctx.dataStore.edit { prefs ->
-            if (sp.contains("mode")) {
-                prefs[PREFERENCE_MODE] = when (sp.getString("mode", null)?.toIntOrNull()) {
-                    1 -> Mode.Nevo
-                    2 -> Mode.Legacy
-                    else -> Mode.Nevo
-                }.v
-            }
             if (sp.contains("icon_mode")) {
                 prefs[PREFERENCE_ICON] = when (sp.getString("icon_mode", null)?.toIntOrNull()) {
                     0 -> IconStyle.Auto
