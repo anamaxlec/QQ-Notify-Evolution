@@ -16,3 +16,17 @@
 |------|------|
 | 首次 assembleDebug（Gradle 8.14.3 下载 + AGP 8.13.0） | 失败：com.oasisfeng.nevo:sdk:2.0.0-rc01 无法从 jcenter 解析 |
 | 结论 | jcenter 只读源已不可用；移除 Nevo 是硬需求而非可选 |
+
+## 2026-08-05 会话（第二轮）— 适配完成
+
+- [x] 收尾 Nevo 移除（strings/AdvancedOptions/MyApplication/PermissionScreen），BUILD SUCCESSFUL
+- [x] 模拟器（Pixel_10, arm64）安装 QQ 9.3.30（豌豆荚 25pp CDN 直链）
+- [x] Android 16 权限授权流程：settings put 会被系统重置，必须走 UI（通知读取/无障碍都有确认弹窗）
+- [x] 逆向 QQ 9.3.30 通知格式：单条/多条私聊、群聊全部兼容旧解析器；多联系人不再合并；通知分组 AUTOGROUP_SUMMARY 接管后自动消失
+- [x] 模块全链路验证：通知接管（QQ_Friend/QQ_Group 渠道正确）、头像复用、无障碍清缓存（SplashActivity + PublicFragmentActivity）
+- [x] Android 14+ 合规：UpgradeService 前台服务类型 dataSync
+- [x] 版本号修复：tag v2.3.0，version 2.3.0_dev(20119)
+- [x] 单元测试通过；README 更新
+- 提交：229c2cd（3 commits 总）
+- 交付物：app/build/outputs/apk/debug/app-debug.apk（19MB，debug 签名，可安装自用）
+- 待用户决策：推送 fork / 签名密钥 / 发布渠道
