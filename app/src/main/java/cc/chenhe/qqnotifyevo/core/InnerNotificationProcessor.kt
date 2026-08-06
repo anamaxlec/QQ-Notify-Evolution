@@ -113,7 +113,8 @@ class InnerNotificationProcessor(
         builder: NotificationCompat.Builder,
         shortcutInfo: ShortcutInfoCompat?
     ): Notification {
-        // 临时禁用 shortcut（三星对会话通知横幅渲染透明），验证后决定
+        // 会话 shortcut 提供联系人头像和会话身份；不设置时 Pixel 等系统模板只显示应用小图标。
+        shortcutInfo?.also { builder.setShortcutInfo(it) }
         return builder.build()
     }
 

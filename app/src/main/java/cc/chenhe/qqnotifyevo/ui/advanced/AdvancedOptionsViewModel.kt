@@ -10,6 +10,7 @@ import cc.chenhe.qqnotifyevo.MyApplication
 import cc.chenhe.qqnotifyevo.R
 import cc.chenhe.qqnotifyevo.core.AvatarManager
 import cc.chenhe.qqnotifyevo.ui.common.MviAndroidViewModel
+import cc.chenhe.qqnotifyevo.utils.AvatarStyle
 import cc.chenhe.qqnotifyevo.utils.AvatarCacheAge
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_AVATAR_CACHE_AGE
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_AVATAR_CACHE_AGE_DEFAULT
@@ -17,6 +18,8 @@ import cc.chenhe.qqnotifyevo.utils.PREFERENCE_ENABLE_LOG
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_ENABLE_LOG_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_FORMAT_NICKNAME
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_FORMAT_NICKNAME_DEFAULT
+import cc.chenhe.qqnotifyevo.utils.PREFERENCE_GROUP_AVATAR_STYLE
+import cc.chenhe.qqnotifyevo.utils.PREFERENCE_GROUP_AVATAR_STYLE_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_NICKNAME_FORMAT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_NICKNAME_FORMAT_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_SHOW_IN_RECENT_APPS
@@ -41,6 +44,7 @@ data class AdvancedOptionsUiState(
     val specialInGroupChannel: SpecialGroupChannel = PREFERENCE_SPECIAL_GROUP_CHANNEL_DEFAULT,
     val formatNickname: Boolean = PREFERENCE_FORMAT_NICKNAME_DEFAULT,
     val nicknameFormat: String = PREFERENCE_NICKNAME_FORMAT_DEFAULT,
+    val avatarStyle: AvatarStyle = PREFERENCE_GROUP_AVATAR_STYLE_DEFAULT,
     val avatarCacheAge: AvatarCacheAge = PREFERENCE_AVATAR_CACHE_AGE_DEFAULT,
     val deleteAvatarCacheDone: Boolean = false,
     val resetUsageTipDone: Boolean = false,
@@ -54,6 +58,7 @@ sealed interface AdvancedOptionsIntent {
     data class SetSpecialGroupChannel(val v: SpecialGroupChannel) : AdvancedOptionsIntent
     data class SetFormatNickname(val v: Boolean) : AdvancedOptionsIntent
     data class SetNicknameFormat(val format: String) : AdvancedOptionsIntent
+    data class SetAvatarStyle(val avatarStyle: AvatarStyle) : AdvancedOptionsIntent
     data class SetAvatarCacheAge(val avatarCacheAge: AvatarCacheAge) : AdvancedOptionsIntent
     data object DeleteAvatarCache : AdvancedOptionsIntent
     data object ResetUsageTips : AdvancedOptionsIntent
@@ -92,6 +97,7 @@ class AdvancedOptionsViewModel(application: Application) :
                     ?: PREFERENCE_FORMAT_NICKNAME_DEFAULT,
                 nicknameFormat = prefs[PREFERENCE_NICKNAME_FORMAT]
                     ?: PREFERENCE_NICKNAME_FORMAT_DEFAULT,
+                avatarStyle = AvatarStyle.fromValue(prefs[PREFERENCE_GROUP_AVATAR_STYLE]),
                 avatarCacheAge = AvatarCacheAge.fromValue(prefs[PREFERENCE_AVATAR_CACHE_AGE]),
                 showInRecentApps = prefs[PREFERENCE_SHOW_IN_RECENT_APPS]
                     ?: PREFERENCE_SHOW_IN_RECENT_APPS_DEFAULT,
@@ -118,6 +124,12 @@ class AdvancedOptionsViewModel(application: Application) :
             is AdvancedOptionsIntent.SetNicknameFormat -> {
                 getApplication<Application>().dataStore.edit {
                     it[PREFERENCE_NICKNAME_FORMAT] = intent.format
+                }
+            }
+
+            is AdvancedOptionsIntent.SetAvatarStyle -> {
+                getApplication<Application>().dataStore.edit {
+                    it[PREFERENCE_GROUP_AVATAR_STYLE] = intent.avatarStyle.v
                 }
             }
 

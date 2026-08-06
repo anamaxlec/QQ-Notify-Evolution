@@ -4,12 +4,21 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NavigateBefore
 import androidx.compose.material.icons.rounded.AccountCircle
@@ -23,6 +32,7 @@ import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NoAccounts
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.TableRows
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
@@ -45,9 +55,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -61,6 +76,7 @@ import cc.chenhe.qqnotifyevo.ui.common.PreferenceGroupInterval
 import cc.chenhe.qqnotifyevo.ui.common.PreferenceItem
 import cc.chenhe.qqnotifyevo.ui.common.SingleSelectionDialog
 import cc.chenhe.qqnotifyevo.ui.theme.AppTheme
+import cc.chenhe.qqnotifyevo.utils.AvatarStyle
 import cc.chenhe.qqnotifyevo.utils.AvatarCacheAge
 import cc.chenhe.qqnotifyevo.utils.NOTIFY_SELF_TIPS_CHANNEL_ID
 import cc.chenhe.qqnotifyevo.utils.SpecialGroupChannel
@@ -106,10 +122,11 @@ private fun AdvancedOptions(
         ) {
             NotificationGroup(
                 specialPrefix = uiState.specialPrefix,
-                uiState.specialInGroupChannel,
-                uiState.formatNickname,
-                uiState.nicknameFormat,
-                onIntent
+                specialInGroupChannel = uiState.specialInGroupChannel,
+                formatNickname = uiState.formatNickname,
+                nicknameFormat = uiState.nicknameFormat,
+                avatarStyle = uiState.avatarStyle,
+                onIntent = onIntent
             )
             PreferenceGroupInterval()
             OtherGroup(
@@ -131,6 +148,7 @@ private fun NotificationGroup(
     specialInGroupChannel: SpecialGroupChannel,
     formatNickname: Boolean,
     nicknameFormat: String,
+    avatarStyle: AvatarStyle,
     onIntent: (AdvancedOptionsIntent) -> Unit,
 ) {
     PreferenceGroup(groupTitle = stringResource(id = R.string.pref_cate_advanced_notify)) {
@@ -189,6 +207,24 @@ private fun NotificationGroup(
                 onClick = { showNicknameFormatEditDialog = true }
             )
         }
+        PreferenceDivider()
+        var showAvatarStyleDialog by remember { mutableStateOf(false) }
+        if (showAvatarStyleDialog) {
+            AvatarStyleSelectionDialog(
+                current = avatarStyle,
+                onDismiss = { showAvatarStyleDialog = false },
+                onConfirm = {
+                    onIntent(AdvancedOptionsIntent.SetAvatarStyle(it))
+                    showAvatarStyleDialog = false
+                }
+            )
+        }
+        PreferenceItem(
+            title = stringResource(id = R.string.pref_advanced_group_avatar_style),
+            icon = Icons.Rounded.Style,
+            description = stringResource(id = avatarStyle.strId),
+            onClick = { showAvatarStyleDialog = true }
+        )
     }
 }
 
@@ -478,6 +514,161 @@ private fun AvatarCacheAgeSelectionDialog(
         onSelected = { currentIndex = it },
         onDismiss = onDismiss,
         onConfirm = { onConfirm(options[currentIndex]) })
+}
+
+@Composable
+private fun AvatarStyleSelectionDialog(
+    current: AvatarStyle,
+    onDismiss: () -> Unit,
+    onConfirm: (AvatarStyle) -> Unit,
+) {
+    val options = AvatarStyle.values()
+    val titles = options.map { stringResource(id = it.strId) }
+    var currentIndex by remember { mutableIntStateOf(options.indexOf(current)) }
+
+    SingleSelectionDialog(
+        title = stringResource(id = R.string.pref_advanced_group_avatar_style),
+        icon = { Icon(Icons.Rounded.Style, contentDescription = null) },
+        data = titles,
+        currentSelectedIndex = currentIndex,
+        onSelected = { currentIndex = it },
+        onDismiss = onDismiss,
+        onConfirm = { onConfirm(options[currentIndex]) },
+        itemContent = { index, title ->
+            AvatarStyleOptionPreview(style = options[index], title = title)
+        }
+    )
+}
+
+@Composable
+private fun AvatarStyleOptionPreview(style: AvatarStyle, title: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AvatarStylePreview(style)
+        Text(
+            text = title,
+            modifier = Modifier.padding(start = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun AvatarStylePreview(style: AvatarStyle) {
+    val size = 44.dp
+    val initial = "测"
+    when (style) {
+        AvatarStyle.Soft -> AvatarChip(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(Color(0xFFB3E5FC)),
+            text = initial,
+            textColor = Color(0xFF245269),
+        )
+
+        AvatarStyle.Ink -> AvatarChip(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(Color(0xFF37474F)),
+            text = initial,
+            textColor = Color.White,
+        )
+
+        AvatarStyle.Aurora -> AvatarChip(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFF8FC8F7), Color(0xFFD08BDC), Color(0xFFFFCA78))
+                    )
+                ),
+            text = initial,
+            textColor = Color(0xFF27445C),
+        )
+
+        AvatarStyle.Tile -> AvatarChip(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFFFFCC80)),
+            text = initial,
+            textColor = Color(0xFF704214),
+        )
+
+        AvatarStyle.Outline -> AvatarChip(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(2.dp, Color(0xFF2D858B), CircleShape),
+            text = initial,
+            textColor = Color(0xFF2D858B),
+        )
+
+        AvatarStyle.M3e -> AvatarChip(
+            modifier = Modifier
+                .size(size)
+                .clip(
+                    RoundedCornerShape(
+                        topStart = 16.dp,
+                        topEnd = 9.dp,
+                        bottomEnd = 14.dp,
+                        bottomStart = 7.dp,
+                    )
+                )
+                .background(Color(0xFFD7F0ED)),
+            text = initial,
+            textColor = Color(0xFF16494C),
+        )
+
+        AvatarStyle.NoAvatar -> Row(
+            modifier = Modifier
+                .width(74.dp)
+                .height(size),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.width(32.dp)) {
+                Text(
+                    text = initial,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "成员",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = "消息…",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AvatarChip(modifier: Modifier, text: String, textColor: Color) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Text(
+            text = text,
+            color = textColor,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
 }
 
 private fun openTipsNotificationSetting(ctx: Context) {

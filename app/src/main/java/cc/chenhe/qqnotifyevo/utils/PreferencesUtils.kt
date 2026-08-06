@@ -39,6 +39,27 @@ enum class IconStyle(val v: Int, @StringRes val strId: Int) {
     }
 }
 
+enum class AvatarStyle(val v: Int, @StringRes val strId: Int) {
+    Soft(0, R.string.pref_avatar_style_soft),
+    Ink(1, R.string.pref_avatar_style_ink),
+    Aurora(2, R.string.pref_avatar_style_aurora),
+    Tile(3, R.string.pref_avatar_style_tile),
+    Outline(4, R.string.pref_avatar_style_outline),
+    M3e(5, R.string.pref_avatar_style_m3e),
+    NoAvatar(6, R.string.pref_avatar_style_no_avatar);
+
+    companion object {
+        fun fromValue(v: Int?): AvatarStyle {
+            return values().firstOrNull { it.v == v } ?: Soft
+        }
+    }
+}
+
+/** 无成员头像样式仍保留群头像；没有真实群头像时使用 M3E 首字头像兜底。 */
+internal fun AvatarStyle.groupAvatarStyle(): AvatarStyle {
+    return if (this == AvatarStyle.NoAvatar) AvatarStyle.M3e else this
+}
+
 enum class SpecialGroupChannel(val v: String, @StringRes val strId: Int) {
     Group("group", R.string.pref_advanced_special_group_channel_group),
     Special("special", R.string.pref_advanced_special_group_channel_special);
@@ -79,6 +100,8 @@ val PREFERENCE_FORMAT_NICKNAME = booleanPreferencesKey("format_nickname")
 const val PREFERENCE_FORMAT_NICKNAME_DEFAULT = false
 val PREFERENCE_NICKNAME_FORMAT = stringPreferencesKey("format_nickname_format")
 const val PREFERENCE_NICKNAME_FORMAT_DEFAULT = "[\$n]"
+val PREFERENCE_GROUP_AVATAR_STYLE = intPreferencesKey("group_avatar_style")
+val PREFERENCE_GROUP_AVATAR_STYLE_DEFAULT = AvatarStyle.Soft
 val PREFERENCE_AVATAR_CACHE_AGE = longPreferencesKey("avatar_cache_age")
 val PREFERENCE_AVATAR_CACHE_AGE_DEFAULT = AvatarCacheAge.OneDay
 val PREFERENCE_SHOW_IN_RECENT_APPS = booleanPreferencesKey("show_in_recent_apps")

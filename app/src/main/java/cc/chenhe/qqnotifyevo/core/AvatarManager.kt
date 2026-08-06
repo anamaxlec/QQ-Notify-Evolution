@@ -57,9 +57,9 @@ class AvatarManager private constructor(
         }
     }
 
-    fun saveAvatar(conversionId: Int, bmp: Bitmap): File {
+    fun saveAvatar(conversionId: Int, bmp: Bitmap, force: Boolean = false): File {
         val file = File(cacheDir, conversionId.toString())
-        if (!file.isFile || System.currentTimeMillis() - file.lastModified() > period) {
+        if (force || !file.isFile || System.currentTimeMillis() - file.lastModified() > period) {
             lru.remove(conversionId)
             try {
                 val outStream = FileOutputStream(file)

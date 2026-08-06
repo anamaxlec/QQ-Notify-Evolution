@@ -42,6 +42,8 @@
     <string name="notify_qzone_special_title">特别关心动态</string>
     <string name="notify_subtext_message_num">%1$d条新消息</string>
     <string name="notify_subtext_qzone_num">%1$d条新动态</string>
+    <string name="notify_group_recent_messages">最近 %1$d 条</string>
+    <string name="notify_group_history_more">还有 %1$d 条历史消息</string>
     <string name="notify_binding_msg_title">关联账号-%1$s</string>
 
     <!-- 自身通知 -->
@@ -152,6 +154,14 @@
     <string name="pref_advanced_nickname_wrapper">自定义格式</string>
     <string name="pref_advanced_nickname_wrapper_message">使用 $n 指代原始昵称，其他字符将原样保留。如果你喜欢输入 Emoji 也行。</string>
     <string name="pref_advanced_nickname_wrapper_invalid_message">自定义格式必须包含 $n 变量。</string>
+    <string name="pref_advanced_group_avatar_style">群聊消息头像样式</string>
+    <string name="pref_avatar_style_soft">柔和首字（圆形）</string>
+    <string name="pref_avatar_style_ink">深色高对比（圆形）</string>
+    <string name="pref_avatar_style_aurora">渐变光晕（圆形）</string>
+    <string name="pref_avatar_style_tile">圆角方块</string>
+    <string name="pref_avatar_style_outline">线框极简</string>
+    <string name="pref_avatar_style_m3e">M3E 表达（圆角容器）</string>
+    <string name="pref_avatar_style_no_avatar">无成员头像（纯文字）</string>
     <!-- 其他 -->
     <string name="pref_cate_advanced_other">其他</string>
     <string name="pref_avatar_cache_period">头像缓存刷新间隔</string>
