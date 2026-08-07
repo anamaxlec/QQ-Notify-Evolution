@@ -81,7 +81,8 @@ class NotificationRemoteViewsLayoutTest {
         layout.contains("android:id=\"@+id/collapsed_text\"").shouldBeEqual(true)
         layout.contains("android:fontFamily=\"variable-body-small\"").shouldBeEqual(true)
         layout.contains("android:textSize=\"11sp\"").shouldBeEqual(true)
-        layout.contains("android:textColor=\"#8A000000\"").shouldBeEqual(true)
+        layout.contains("android:textColor=\"@color/notification_text_secondary\"")
+            .shouldBeEqual(true)
         layout.contains("android:paddingEnd=\"8dp\"").shouldBeEqual(true)
 
         val message = Regex(
@@ -127,7 +128,8 @@ class NotificationRemoteViewsLayoutTest {
         count.contains("android:gravity=\"center\"").shouldBeEqual(true)
         count.contains("android:minWidth=\"18dp\"").shouldBeEqual(true)
         count.contains("android:minHeight=\"18dp\"").shouldBeEqual(true)
-        count.contains("android:textColor=\"#FFFFFFFF\"").shouldBeEqual(true)
+        count.contains("android:textColor=\"@color/notification_count_badge_text\"")
+            .shouldBeEqual(true)
         count.contains("android:visibility=\"gone\"").shouldBeEqual(true)
     }
 
@@ -195,7 +197,8 @@ class NotificationRemoteViewsLayoutTest {
         sender.contains("android:textSize=\"13sp\"").shouldBeEqual(true)
         sender.contains("android:textStyle=\"bold\"").shouldBeEqual(true)
         sender.contains("android:lineHeight=\"15sp\"").shouldBeEqual(true)
-        sender.contains("android:textColor=\"#DE000000\"").shouldBeEqual(true)
+        sender.contains("android:textColor=\"@color/notification_text_primary\"")
+            .shouldBeEqual(true)
     }
 
     @Test
@@ -244,6 +247,43 @@ class NotificationRemoteViewsLayoutTest {
         layout.contains("@+id/row_meta").shouldBeEqual(false)
     }
 
+    @Test
+    fun groupNotificationColorsProvideDayAndNightVariants() {
+        val collapsed = findGroupCollapsedLayout().readText()
+        val expanded = findGroupExpandedLayout().readText()
+        val layouts = collapsed + expanded
+        val dayColorsFile = findResourceFile("values/colors.xml")
+        val nightColorsFile = findResourceFile("values-night/colors.xml")
+        val badgeDrawable = findResourceFile("drawable/bg_notification_count_badge.xml")
+
+        dayColorsFile.isFile.shouldBeEqual(true)
+        nightColorsFile.isFile.shouldBeEqual(true)
+        badgeDrawable.isFile.shouldBeEqual(true)
+
+        val dayColors = dayColorsFile.takeIf(File::isFile)?.readText().orEmpty()
+        val nightColors = nightColorsFile.takeIf(File::isFile)?.readText().orEmpty()
+        val colorNames = listOf(
+            "notification_text_primary",
+            "notification_text_secondary",
+            "notification_count_badge_background",
+            "notification_count_badge_text",
+        )
+        colorNames.forEach { name ->
+            dayColors.contains("name=\"$name\"").shouldBeEqual(true)
+            nightColors.contains("name=\"$name\"").shouldBeEqual(true)
+        }
+
+        layouts.contains("android:textColor=\"@color/notification_text_primary\"")
+            .shouldBeEqual(true)
+        layouts.contains("android:textColor=\"@color/notification_text_secondary\"")
+            .shouldBeEqual(true)
+        layouts.contains("#DE000000").shouldBeEqual(false)
+        layouts.contains("#8A000000").shouldBeEqual(false)
+        badgeDrawable.readText()
+            .contains("android:color=\"@color/notification_count_badge_background\"")
+            .shouldBeEqual(true)
+    }
+
     private fun findGroupExpandedLayout(): File {
         return sequenceOf(
             File("src/main/res/layout/notification_group_expanded.xml"),
@@ -258,6 +298,14 @@ class NotificationRemoteViewsLayoutTest {
             File("app/src/main/res/layout/notification_group_collapsed.xml"),
         ).firstOrNull(File::isFile)
             ?: error("notification_group_collapsed.xml not found")
+    }
+
+    private fun findResourceFile(relativePath: String): File {
+        return sequenceOf(
+            File("src/main/res/$relativePath"),
+            File("app/src/main/res/$relativePath"),
+        ).firstOrNull { it.isFile || it.parentFile?.isDirectory == true }
+            ?: File("app/src/main/res/$relativePath")
     }
 
 }

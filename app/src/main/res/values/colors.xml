@@ -3,4 +3,10 @@
     <!-- 通知栏图标 -->
     <color name="colorQzoneIcon">#fece00</color>
     <color name="colorConversationIcon">#1ED0FC</color>
+
+    <!-- 自定义通知视图：夜间模式由 values-night 覆盖。 -->
+    <color name="notification_text_primary">#DE000000</color>
+    <color name="notification_text_secondary">#8A000000</color>
+    <color name="notification_count_badge_background">#42000000</color>
+    <color name="notification_count_badge_text">#FFFFFFFF</color>
 </resources>
