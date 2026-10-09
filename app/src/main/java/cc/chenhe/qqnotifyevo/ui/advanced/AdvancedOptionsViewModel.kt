@@ -11,6 +11,10 @@ import cc.chenhe.qqnotifyevo.R
 import cc.chenhe.qqnotifyevo.core.AvatarManager
 import cc.chenhe.qqnotifyevo.ui.common.MviAndroidViewModel
 import cc.chenhe.qqnotifyevo.utils.AvatarCacheAge
+import cc.chenhe.qqnotifyevo.utils.GroupNotificationStyle
+import cc.chenhe.qqnotifyevo.utils.GroupUnreadPosition
+import cc.chenhe.qqnotifyevo.utils.PREFERENCE_GROUP_NOTIFICATION_STYLE
+import cc.chenhe.qqnotifyevo.utils.PREFERENCE_GROUP_UNREAD_POSITION
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_AVATAR_CACHE_AGE
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_AVATAR_CACHE_AGE_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.PREFERENCE_ENABLE_LOG
@@ -37,6 +41,8 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 
 data class AdvancedOptionsUiState(
+    val groupNotificationStyle: GroupNotificationStyle = GroupNotificationStyle.Native,
+    val groupUnreadPosition: GroupUnreadPosition = GroupUnreadPosition.BeforeTime,
     val specialPrefix: Boolean = PREFERENCE_SHOW_SPECIAL_PREFIX_DEFAULT,
     val specialInGroupChannel: SpecialGroupChannel = PREFERENCE_SPECIAL_GROUP_CHANNEL_DEFAULT,
     val formatNickname: Boolean = PREFERENCE_FORMAT_NICKNAME_DEFAULT,
@@ -50,6 +56,8 @@ data class AdvancedOptionsUiState(
 )
 
 sealed interface AdvancedOptionsIntent {
+    data class SetGroupNotificationStyle(val style: GroupNotificationStyle) : AdvancedOptionsIntent
+    data class SetGroupUnreadPosition(val position: GroupUnreadPosition) : AdvancedOptionsIntent
     data class SetSpecialPrefix(val showPrefix: Boolean) : AdvancedOptionsIntent
     data class SetSpecialGroupChannel(val v: SpecialGroupChannel) : AdvancedOptionsIntent
     data class SetFormatNickname(val v: Boolean) : AdvancedOptionsIntent
@@ -85,6 +93,8 @@ class AdvancedOptionsViewModel(application: Application) :
     private fun updateUiStateFromPreferences(prefs: Preferences) {
         _uiState.getAndUpdate {
             it.copy(
+                groupNotificationStyle = GroupNotificationStyle.fromValue(prefs[PREFERENCE_GROUP_NOTIFICATION_STYLE]),
+                groupUnreadPosition = GroupUnreadPosition.fromValue(prefs[PREFERENCE_GROUP_UNREAD_POSITION]),
                 specialPrefix = prefs[PREFERENCE_SHOW_SPECIAL_PREFIX]
                     ?: PREFERENCE_SHOW_SPECIAL_PREFIX_DEFAULT,
                 specialInGroupChannel = SpecialGroupChannel.fromValue(prefs[PREFERENCE_SPECIAL_GROUP_CHANNEL]),
@@ -103,6 +113,18 @@ class AdvancedOptionsViewModel(application: Application) :
     override suspend fun handleViewIntent(intent: AdvancedOptionsIntent) {
         val ctx: Context = getApplication()
         when (intent) {
+            is AdvancedOptionsIntent.SetGroupNotificationStyle -> {
+                getApplication<Application>().dataStore.edit {
+                    it[PREFERENCE_GROUP_NOTIFICATION_STYLE] = intent.style.v
+                }
+            }
+
+            is AdvancedOptionsIntent.SetGroupUnreadPosition -> {
+                getApplication<Application>().dataStore.edit {
+                    it[PREFERENCE_GROUP_UNREAD_POSITION] = intent.position.v
+                }
+            }
+
             is AdvancedOptionsIntent.SetSpecialPrefix ->
                 setBoolPreference(PREFERENCE_SHOW_SPECIAL_PREFIX, intent.showPrefix)
 

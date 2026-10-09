@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NoAccounts
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TableRows
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +63,8 @@ import cc.chenhe.qqnotifyevo.ui.common.PreferenceItem
 import cc.chenhe.qqnotifyevo.ui.common.SingleSelectionDialog
 import cc.chenhe.qqnotifyevo.ui.theme.AppTheme
 import cc.chenhe.qqnotifyevo.utils.AvatarCacheAge
+import cc.chenhe.qqnotifyevo.utils.GroupNotificationStyle
+import cc.chenhe.qqnotifyevo.utils.GroupUnreadPosition
 import cc.chenhe.qqnotifyevo.utils.NOTIFY_SELF_TIPS_CHANNEL_ID
 import cc.chenhe.qqnotifyevo.utils.SpecialGroupChannel
 import cc.chenhe.qqnotifyevo.utils.SpecialGroupChannel.*
@@ -105,6 +108,8 @@ private fun AdvancedOptions(
                 .verticalScroll(scrollState)
         ) {
             NotificationGroup(
+                groupNotificationStyle = uiState.groupNotificationStyle,
+                groupUnreadPosition = uiState.groupUnreadPosition,
                 specialPrefix = uiState.specialPrefix,
                 uiState.specialInGroupChannel,
                 uiState.formatNickname,
@@ -127,6 +132,8 @@ private fun AdvancedOptions(
 
 @Composable
 private fun NotificationGroup(
+    groupNotificationStyle: GroupNotificationStyle,
+    groupUnreadPosition: GroupUnreadPosition,
     specialPrefix: Boolean,
     specialInGroupChannel: SpecialGroupChannel,
     formatNickname: Boolean,
@@ -134,6 +141,66 @@ private fun NotificationGroup(
     onIntent: (AdvancedOptionsIntent) -> Unit,
 ) {
     PreferenceGroup(groupTitle = stringResource(id = R.string.pref_cate_advanced_notify)) {
+        var showStyleDialog by remember { mutableStateOf(false) }
+        if (showStyleDialog) {
+            val options = GroupNotificationStyle.entries
+            var selected by remember(groupNotificationStyle) {
+                mutableIntStateOf(options.indexOf(groupNotificationStyle))
+            }
+            SingleSelectionDialog(
+                title = stringResource(R.string.pref_group_notification_style),
+                data = options.map { stringResource(it.strId) },
+                currentSelectedIndex = selected,
+                onSelected = { selected = it },
+                onDismiss = { showStyleDialog = false },
+                onConfirm = {
+                    onIntent(AdvancedOptionsIntent.SetGroupNotificationStyle(options[selected]))
+                    showStyleDialog = false
+                },
+            )
+        }
+        PreferenceItem(
+            title = stringResource(R.string.pref_group_notification_style),
+            icon = Icons.Rounded.TableRows,
+            description = stringResource(
+                if (groupNotificationStyle == GroupNotificationStyle.Native)
+                    R.string.pref_group_notification_style_native_summary
+                else R.string.pref_group_notification_style_custom_summary
+            ),
+            onClick = { showStyleDialog = true },
+        )
+        PreferenceDivider()
+
+        var showUnreadPositionDialog by remember { mutableStateOf(false) }
+        if (showUnreadPositionDialog) {
+            val options = GroupUnreadPosition.entries
+            var selected by remember(groupUnreadPosition) {
+                mutableIntStateOf(options.indexOf(groupUnreadPosition))
+            }
+            SingleSelectionDialog(
+                title = stringResource(R.string.pref_group_unread_position),
+                data = options.map { stringResource(it.strId) },
+                currentSelectedIndex = selected,
+                onSelected = { selected = it },
+                onDismiss = { showUnreadPositionDialog = false },
+                onConfirm = {
+                    onIntent(AdvancedOptionsIntent.SetGroupUnreadPosition(options[selected]))
+                    showUnreadPositionDialog = false
+                },
+            )
+        }
+        PreferenceItem(
+            title = stringResource(R.string.pref_group_unread_position),
+            icon = Icons.Rounded.Schedule,
+            description = stringResource(
+                if (groupNotificationStyle == GroupNotificationStyle.Custom) groupUnreadPosition.strId
+                else R.string.pref_group_unread_position_native_summary
+            ),
+            enabled = groupNotificationStyle == GroupNotificationStyle.Custom,
+            onClick = { showUnreadPositionDialog = true },
+        )
+        PreferenceDivider()
+
         // 显示特别关心前缀
         PreferenceItem(title = stringResource(id = R.string.pref_advanced_show_special_prefix),
             icon = Icons.Rounded.Favorite,

@@ -123,6 +123,7 @@ class TimNotificationResolver : NotificationResolver {
             message = text,
             special = special,
             num = num ?: 1,
+            unreadCount = num,
         )
     }
 
@@ -141,6 +142,7 @@ class TimNotificationResolver : NotificationResolver {
             message = content,
             special = special,
             num = num ?: 1,
+            unreadCount = num,
         )
     }
 

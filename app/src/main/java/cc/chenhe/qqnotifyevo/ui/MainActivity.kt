@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.core.tween
@@ -48,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import cc.chenhe.qqnotifyevo.R
 import cc.chenhe.qqnotifyevo.StaticReceiver
@@ -106,6 +108,10 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Frame() {
         val navController = rememberNavController()
+        val backStackEntry by navController.currentBackStackEntryAsState()
+        BackHandler(enabled = !viewModel.showInRecent && backStackEntry?.destination?.route == "main") {
+            finishAndRemoveTask()
+        }
         NavHost(
             navController = navController, startDestination = "main",
             enterTransition = {
@@ -166,16 +172,6 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
-        }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (viewModel.showInRecent) {
-            @Suppress("DEPRECATION") // should call super
-            super.onBackPressed()
-        } else {
-            finishAndRemoveTask()
         }
     }
 

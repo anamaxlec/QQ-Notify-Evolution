@@ -1,7 +1,6 @@
 package cc.chenhe.qqnotifyevo.core
 
 import cc.chenhe.qqnotifyevo.utils.Tag
-import timber.log.Timber
 import java.util.regex.Pattern
 
 /**
@@ -17,7 +16,6 @@ import java.util.regex.Pattern
  */
 class QQNotificationResolver : NotificationResolver {
     companion object {
-        private const val TAG = "QQNotificationResolver"
         // Q空间动态
         // --------------- 说说评论/点赞
         // title: QQ空间动态(共1条未读)
@@ -50,7 +48,7 @@ class QQNotificationResolver : NotificationResolver {
          *
          * Group: 1新消息数目
          */
-        private val hideMsgPattern: Pattern = Pattern.compile("^QQ: 你收到了(\\d+)条新消息$")
+        private val hideMsgPattern: Pattern = Pattern.compile("^(?:QQ[:：]\\s*)?你收到了(\\d+)条新消息$")
 
         // 群聊消息
         // ------------- 单个消息
@@ -64,20 +62,12 @@ class QQNotificationResolver : NotificationResolver {
         // QQHD v5.8.8.3445 中群里特别关心前缀为 特别关注。
 
         /**
-         * 匹配群聊消息 Ticker.
-         *
-         * 限制：昵称不能包含英文括号 `()`.
-         */
-        private val groupMsgPattern =
-            """^(?<name>.+?)(?:\((?<num>\d+)条新消息\))?: (?<sp>\[特别关心])?(?<nickname>.+?): (?<msg>[\s\S]+)$""".toRegex()
-
-        /**
          * 匹配群聊消息 Content.
          *
          * QQHD v5.8.8.3445 中群里特别关心前缀为 特别关注。
          */
         private val groupMsgContentPattern =
-            """^(?<sp>\[特别关心])?(?<name>.+?): (?<msg>[\s\S]+)""".toRegex()
+            """^(?<sp>\[特别关心])?(?<name>.+?)(?::\s+|：\s*)(?<msg>[\s\S]+)$""".toRegex()
 
         // 私聊消息
         // title: [特别关心]昵称 | [特别关心]昵称(x条新消息)
@@ -91,6 +81,9 @@ class QQNotificationResolver : NotificationResolver {
          */
         private val msgPattern =
             """^(?<sp>\[特别关心])?(?<nickname>.+?)(\((?<num>\d+)条新消息\))?: (?<msg>[\s\S]+)$""".toRegex()
+
+        private val chatTitlePattern =
+            """^(?<sp>\[特别关心])?(?<name>.+?)(?:\s*[（(](?<num>\d+)条新消息[）)])?$""".toRegex()
 
         // 关联QQ消息
         // title:
@@ -136,19 +129,17 @@ class QQNotificationResolver : NotificationResolver {
         if (title.isNullOrEmpty() || content.isNullOrEmpty()) {
             return null
         }
-        if (isHidden(ticker)) {
+        if (title == "QQ" && (isHidden(ticker) || isHidden(content))) {
             return QQNotification.HiddenMessage(tag)
         }
         tryResolveQZone(tag, title, content, ticker)?.also { return it }
 
-        if (ticker == null) {
-            Timber.tag(TAG).i("Ticker is null, skip")
-            return null
+        if (ticker != null) {
+            // 关联账号的 ticker 同样含有冒号，必须先于普通聊天匹配。
+            tryResolveBindingMsg(tag, title, content, ticker)?.also { return it }
+            tryResolveGroupMsg(tag, title, content, ticker)?.also { return it }
         }
-
-        tryResolveGroupMsg(tag, content, ticker)?.also { return it }
-        tryResolvePrivateMsg(tag, content, ticker)?.also { return it }
-        tryResolveBindingMsg(tag, title, content, ticker)?.also { return it }
+        tryResolvePrivateMsg(tag, title, content, ticker)?.also { return it }
 
         return null
     }
@@ -163,10 +154,10 @@ class QQNotificationResolver : NotificationResolver {
         content: String,
         ticker: String?
     ): QQNotification? {
-        if (ticker == null || !isQZone(title)) {
+        if (!isQZone(title)) {
             return null
         }
-        if (ticker.startsWith("【特别关心】")) {
+        if ((ticker ?: content).startsWith("【特别关心】")) {
             // 特别关心动态推送
             return QQNotification.QZoneSpecialPost(tag, content)
         }
@@ -195,17 +186,26 @@ class QQNotificationResolver : NotificationResolver {
         return null
     }
 
-    private fun tryResolveGroupMsg(tag: Tag, content: String, ticker: String): QQNotification? {
+    private fun tryResolveGroupMsg(tag: Tag, title: String, content: String, ticker: String): QQNotification? {
         if (content.isEmpty() || ticker.isEmpty()) {
             return null
         }
-        val tickerGroups =
-            groupMsgPattern.matchEntire(ticker)?.groups ?: return null
+        val titleGroups = chatTitlePattern.matchEntire(title)?.groups ?: return null
+        val groupName = titleGroups["name"]?.value ?: return null
+        // 用完整标题切掉 ticker 头部，避免带冒号的群名和临时私聊被拆成不同会话。
+        val tickerContent = listOf(title, groupName).firstNotNullOfOrNull { header ->
+            if (!ticker.startsWith(header)) return@firstNotNullOfOrNull null
+            val rest = ticker.removePrefix(header)
+            if (rest.firstOrNull() == ':' || rest.firstOrNull() == '：') {
+                rest.drop(1).trimStart()
+            } else null
+        } ?: return null
+        val tickerGroups = groupMsgContentPattern.matchEntire(tickerContent)?.groups ?: return null
         val contentGroups =
             groupMsgContentPattern.matchEntire(content)?.groups ?: return null
-        val name = tickerGroups["nickname"]?.value ?: return null
-        val groupName = tickerGroups["name"]?.value ?: return null
-        val num = tickerGroups["num"]?.value?.toIntOrNull()
+        val name = contentGroups["name"]?.value ?: return null
+        if (tickerGroups["name"]?.value != name) return null
+        val num = titleGroups["num"]?.value?.toIntOrNull()
         val text = contentGroups["msg"]?.value ?: return null
         val special = contentGroups["sp"]?.value != null
 
@@ -216,17 +216,21 @@ class QQNotificationResolver : NotificationResolver {
             message = text,
             special = special,
             num = num ?: 1,
+            unreadCount = num,
         )
     }
 
-    private fun tryResolvePrivateMsg(tag: Tag, content: String, ticker: String): QQNotification? {
-        if (ticker.isEmpty() || content.isEmpty()) {
+    private fun tryResolvePrivateMsg(tag: Tag, title: String, content: String, ticker: String?): QQNotification? {
+        if (content.isEmpty() || isQZone(title) || title.startsWith("关联QQ号")) {
             return null
         }
-        val tickerGroups = msgPattern.matchEntire(ticker)?.groups ?: return null
-        val special = tickerGroups["sp"] != null
-        val name = tickerGroups["nickname"]?.value ?: return null
-        val num = tickerGroups["num"]?.value?.toIntOrNull()
+        val titleGroups = chatTitlePattern.matchEntire(title)?.groups ?: return null
+        val tickerGroups = ticker?.let { msgPattern.matchEntire(it)?.groups }
+        if (title == "QQ" && tickerGroups?.get("msg")?.value != content) return null
+        // 显示名称以 title 为准；临时会话的 ticker 可能附带群来源信息。
+        val special = titleGroups["sp"] != null || tickerGroups?.get("sp") != null
+        val name = (if (title == "QQ") tickerGroups?.get("nickname") else titleGroups["name"])?.value ?: return null
+        val num = (if (title == "QQ") tickerGroups?.get("num") else titleGroups["num"])?.value?.toIntOrNull()
 
         return QQNotification.PrivateMessage(
             tag = tag,
@@ -234,6 +238,7 @@ class QQNotificationResolver : NotificationResolver {
             message = content,
             special = special,
             num = num ?: 1,
+            unreadCount = num,
         )
     }
 

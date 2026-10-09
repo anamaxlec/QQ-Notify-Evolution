@@ -3,4 +3,7 @@
     <!-- 通知栏图标 -->
     <color name="colorQzoneIcon">#fece00</color>
     <color name="colorConversationIcon">#1ED0FC</color>
+    <!-- 次要信息使用浅色徽章，避免抢占群名的视觉层级。 -->
+    <color name="notification_count_badge_background">#E6E0E9</color>
+    <color name="notification_count_badge_text">#49454F</color>
 </resources>

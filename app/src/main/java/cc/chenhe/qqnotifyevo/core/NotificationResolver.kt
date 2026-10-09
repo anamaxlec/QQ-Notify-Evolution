@@ -2,6 +2,8 @@ package cc.chenhe.qqnotifyevo.core
 
 import android.app.Notification
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
+import androidx.core.graphics.drawable.IconCompat
 import cc.chenhe.qqnotifyevo.BuildConfig
 import cc.chenhe.qqnotifyevo.utils.Tag
 import org.json.JSONObject
@@ -35,6 +37,8 @@ sealed class QQNotification {
         val message: String,
         val special: Boolean,
         val num: Int,
+        val unreadCount: Int? = null,
+        val messages: List<NotificationMessage> = emptyList(),
     ) : QQNotification()
 
     /**
@@ -47,6 +51,8 @@ sealed class QQNotification {
         val message: String,
         val special: Boolean,
         val num: Int,
+        val unreadCount: Int? = null,
+        val messages: List<NotificationMessage> = emptyList(),
     ) : QQNotification()
 
     /**
@@ -60,6 +66,13 @@ sealed class QQNotification {
         val num: Int,
     ) : QQNotification()
 }
+
+data class NotificationMessage(
+    val sender: String,
+    val text: String,
+    val time: Long,
+    val icon: IconCompat? = null,
+)
 
 private const val TAG = "NotificationResolver"
 
@@ -80,8 +93,11 @@ interface NotificationResolver {
         sbn: StatusBarNotification
     ): QQNotification? {
         val original = sbn.notification ?: return null
-        val title = original.extras.getString(Notification.EXTRA_TITLE)
-        val content = original.extras.getString(Notification.EXTRA_TEXT)
+        // 通知的文字字段为 CharSequence，新版客户端可能使用 SpannableString。
+        val title = original.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val content = original.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            ?: original.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+            ?: original.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.lastOrNull()?.toString()
         val ticker = original.tickerText?.toString()
 
         if (BuildConfig.DEBUG) {
@@ -94,7 +110,24 @@ interface NotificationResolver {
         }
 
         Timber.tag(TAG).v("Title: $title; Ticker: $ticker; Content: $content")
-        return resolveNotification(tag, title, content, ticker)
+        val resolved = resolveNotification(tag, title, content, ticker)
+        if (resolved != null && resolved !is QQNotification.GroupMessage && resolved !is QQNotification.PrivateMessage) {
+            return resolved
+        }
+        val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(original)
+        if (style != null) {
+            val messages = style.messages.mapNotNull { message ->
+                val text = message.text?.toString()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                // sender 为空代表本用户发出的消息，不把回复误当成新收到的消息。
+                val sender = message.person?.name?.toString() ?: return@mapNotNull null
+                NotificationMessage(sender, text, message.timestamp, message.person?.icon)
+            }
+            resolveMessagingNotification(
+                tag, style.conversationTitle?.toString() ?: title,
+                style.isGroupConversation, messages, resolved
+            )?.also { return it }
+        }
+        return resolved
     }
 
     /**

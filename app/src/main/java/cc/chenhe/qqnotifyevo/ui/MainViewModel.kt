@@ -1,6 +1,9 @@
 package cc.chenhe.qqnotifyevo.ui
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.viewModelScope
 import cc.chenhe.qqnotifyevo.ui.common.MviAndroidViewModel
@@ -14,7 +17,7 @@ import kotlinx.coroutines.launch
 class MainViewModel(application: Application) :
     MviAndroidViewModel<Unit, Unit>(application, Unit) {
 
-    var showInRecent: Boolean = PREFERENCE_SHOW_IN_RECENT_APPS_DEFAULT
+    var showInRecent: Boolean by mutableStateOf(PREFERENCE_SHOW_IN_RECENT_APPS_DEFAULT)
         private set
 
     init {

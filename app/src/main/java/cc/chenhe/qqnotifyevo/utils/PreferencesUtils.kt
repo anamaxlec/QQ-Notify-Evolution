@@ -30,12 +30,33 @@ enum class Mode(val v: Int, @StringRes val strId: Int) {
 enum class IconStyle(val v: Int, @StringRes val strId: Int) {
     Auto(0, R.string.pref_icon_mode_auto),
     QQ(1, R.string.pref_icon_mode_qq),
-    TIM(2, R.string.pref_icon_mode_tim);
+    TIM(2, R.string.pref_icon_mode_tim),
+    QQFilled(3, R.string.pref_icon_mode_qq_filled);
 
     companion object {
         fun fromValue(v: Int?): IconStyle {
             return values().firstOrNull { it.v == v } ?: Auto
         }
+    }
+}
+
+enum class GroupNotificationStyle(val v: Int, @StringRes val strId: Int) {
+    Native(0, R.string.pref_group_notification_style_native),
+    Custom(1, R.string.pref_group_notification_style_custom);
+
+    companion object {
+        fun fromValue(v: Int?): GroupNotificationStyle =
+            entries.firstOrNull { it.v == v } ?: Native
+    }
+}
+
+enum class GroupUnreadPosition(val v: Int, @StringRes val strId: Int) {
+    BeforeTime(0, R.string.pref_group_unread_position_before_time),
+    AfterTime(1, R.string.pref_group_unread_position_after_time);
+
+    companion object {
+        fun fromValue(v: Int?): GroupUnreadPosition =
+            entries.firstOrNull { it.v == v } ?: BeforeTime
     }
 }
 
@@ -71,6 +92,8 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "se
 
 val PREFERENCE_MODE = intPreferencesKey("mode")
 val PREFERENCE_ICON = intPreferencesKey("icon")
+val PREFERENCE_GROUP_NOTIFICATION_STYLE = intPreferencesKey("group_notification_style")
+val PREFERENCE_GROUP_UNREAD_POSITION = intPreferencesKey("group_unread_position")
 val PREFERENCE_SHOW_SPECIAL_PREFIX = booleanPreferencesKey("show_special_prefix")
 const val PREFERENCE_SHOW_SPECIAL_PREFIX_DEFAULT = false
 val PREFERENCE_SPECIAL_GROUP_CHANNEL = stringPreferencesKey("special_in_group_channel")

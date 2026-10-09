@@ -2,20 +2,19 @@ package cc.chenhe.qqnotifyevo.core
 
 import android.annotation.SuppressLint
 import android.app.Notification
-import android.view.View
-import android.widget.RemoteViews
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.service.notification.StatusBarNotification
+import android.service.notification.NotificationListenerService
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
-import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -30,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 import java.util.*
+import kotlin.math.roundToInt
 
 abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
 
@@ -42,10 +42,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
          * 值为 [String] 类型，关联于 [Tag].
          */
         const val NOTIFICATION_EXTRA_TAG = "qqevo.tag"
-
-        private const val CONVERSATION_NAME_QZONE = "QZone"
-        private const val CONVERSATION_NAME_QZONE_SPECIAL = "QZoneSpecial" // 特别关心空间动态推送
-
+        const val NOTIFICATION_EXTRA_CONVERSATION = "qqevo.conversation"
 
         fun getTagFromPackageName(packageName: String): Tag {
             return when (packageName) {
@@ -58,6 +55,9 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
 
     protected val ctx: Context = context.applicationContext
     private var iconStyle: IconStyle = IconStyle.Auto
+    private var groupNotificationStyle = GroupNotificationStyle.Native
+    private var groupUnreadPosition = GroupUnreadPosition.BeforeTime
+    private var preferencesLoaded = false
     private var nicknameFormat: String = PREFERENCE_NICKNAME_FORMAT_DEFAULT
     private var formatNickname: Boolean = PREFERENCE_FORMAT_NICKNAME_DEFAULT
     private var showSpecialPrefix: Boolean = PREFERENCE_SHOW_SPECIAL_PREFIX_DEFAULT
@@ -75,7 +75,16 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     init {
         scope.launch {
             context.dataStore.data.collect { pref ->
-                iconStyle = IconStyle.fromValue(pref[PREFERENCE_ICON])
+                val newStyle = GroupNotificationStyle.fromValue(pref[PREFERENCE_GROUP_NOTIFICATION_STYLE])
+                val newPosition = GroupUnreadPosition.fromValue(pref[PREFERENCE_GROUP_UNREAD_POSITION])
+                val newIconStyle = IconStyle.fromValue(pref[PREFERENCE_ICON])
+                val iconChanged = preferencesLoaded && newIconStyle != iconStyle
+                val styleChanged = preferencesLoaded &&
+                    (newStyle != groupNotificationStyle ||
+                        newStyle == GroupNotificationStyle.Custom && newPosition != groupUnreadPosition)
+                groupNotificationStyle = newStyle
+                groupUnreadPosition = newPosition
+                iconStyle = newIconStyle
                 nicknameFormat =
                     pref[PREFERENCE_NICKNAME_FORMAT] ?: PREFERENCE_NICKNAME_FORMAT_DEFAULT
                 formatNickname =
@@ -85,6 +94,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                 specialGroupChannel =
                     SpecialGroupChannel.fromValue(pref[PREFERENCE_SPECIAL_GROUP_CHANNEL])
                 avatarManager.period = AvatarCacheAge.fromValue(pref[PREFERENCE_AVATAR_CACHE_AGE]).v
+                preferencesLoaded = true
+                if (styleChanged || iconChanged) onNotificationStyleChanged(groupsOnly = !iconChanged)
             }
         }
     }
@@ -107,7 +118,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     private fun clearQzoneSpecialHistory(tag: Tag) {
         Timber.tag(TAG).d("Clear QZone history. tag=$tag")
         getHistoryMessage(tag).removeIf {
-            it.name == qzoneSpecialTitle
+            it.kind == ConversationKind.QZONE_SPECIAL
         }
     }
 
@@ -119,6 +130,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
      * @param isBindingMsg 是否来自关联 QQ 的消息。
      */
     protected open fun onMultiMessageDetected(isBindingMsg: Boolean) {}
+
+    protected open fun onNotificationStyleChanged(groupsOnly: Boolean) {}
 
     /**
      * 创建优化后的QQ空间通知。
@@ -170,6 +183,10 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         sbn: StatusBarNotification
     ): Notification? {
         val original = sbn.notification ?: return null
+        if (original.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT or
+                    Notification.FLAG_FOREGROUND_SERVICE) != 0 ||
+            original.category == Notification.CATEGORY_CALL
+        ) return null
         val tag = getTagFromPackageName(packageName)
         if (tag == Tag.UNKNOWN) {
             return null
@@ -179,42 +196,31 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             is QQNotification.BindingAccountMessage -> {
                 val conversation = addMessage(
                     tag = r.tag,
+                    kind = ConversationKind.BINDING,
+                    sbn = sbn,
                     name = context.getString(R.string.notify_binding_msg_title, r.sender),
                     content = r.message,
                     group = null,
-                    icon = getNotifyLargeIcon(context, original),
-                    contentIntent = original.contentIntent,
-                    deleteIntent = original.deleteIntent,
                     special = false,
+                    unreadCount = r.num.takeIf { it > 1 },
                 )
-                deleteOldMessage(conversation, r.num)
                 Timber.tag(TAG).d("[Binding] Sender: ${r.sender}; Text: ${r.message}")
                 val channel = NotifyChannel.FRIEND
                 renewConversionNotification(context, r.tag, channel, conversation, sbn, original)
             }
 
             is QQNotification.GroupMessage -> {
-                if (r.num == 1) {
-                    // 单个消息
-                    getNotifyLargeIcon(context, original)?.also {
-                        // QQ NT 群聊通知的大图标为群头像，按群名保存（供通知右侧大图标使用）
-                        avatarManager.saveAvatar(r.groupName.hashCode(), it)
-                    }
-                }
                 val conversation = addMessage(
                     tag = r.tag,
+                    kind = ConversationKind.GROUP,
+                    sbn = sbn,
                     name = r.nickname,
                     content = r.message,
                     group = r.groupName,
-                    // 消息行头像：生成彩色首字头像（区分发送者、美观统一）
-                    icon = generateInitialAvatar(r.nickname),
-                    contentIntent = original.contentIntent,
-                    deleteIntent = original.deleteIntent,
                     special = r.special,
+                    unreadCount = r.unreadCount,
+                    messages = r.messages,
                 )
-                if (r.num > 1) {
-                    deleteOldMessage(conversation, r.num)
-                }
                 Timber.tag(TAG)
                     .d("[${if (r.special) "GroupS" else "Group"}] Name: ${r.nickname}; Group: ${r.groupName}; Text: ${r.message}")
                 val channel = if (r.special) {
@@ -234,27 +240,17 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             }
 
             is QQNotification.PrivateMessage -> {
-                if (r.num == 1) {
-                    // 单个消息
-                    getNotifyLargeIcon(context, original)?.also {
-                        avatarManager.saveAvatar(r.nickname.hashCode(), it)
-                    }
-                }
                 val conversation = addMessage(
                     tag = r.tag,
+                    kind = ConversationKind.PRIVATE,
+                    sbn = sbn,
                     name = r.nickname,
                     content = r.message,
                     group = null,
-                    // 消息行头像：优先使用 QQ 提供的发送者头像，无则生成彩色首字头像
-                    icon = avatarManager.getAvatar(r.nickname.hashCode())
-                        ?: generateInitialAvatar(r.nickname),
-                    contentIntent = original.contentIntent,
-                    deleteIntent = original.deleteIntent,
                     special = r.special,
+                    unreadCount = r.unreadCount,
+                    messages = r.messages,
                 )
-                if (r.num > 1) {
-                    deleteOldMessage(conversation, r.num)
-                }
                 val prefix = if (r.special) "[FriendS]" else "[Friend]"
                 Timber.tag(TAG).d("$prefix Name: ${r.nickname}; Text: ${r.message}")
                 val channel = if (r.special) {
@@ -266,36 +262,28 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             }
 
             is QQNotification.QZoneMessage -> {
-                getNotifyLargeIcon(context, original)?.also {
-                    avatarManager.saveAvatar(CONVERSATION_NAME_QZONE.hashCode(), it)
-                }
                 val conversation = addMessage(
                     tag = r.tag,
+                    kind = ConversationKind.QZONE,
+                    sbn = sbn,
                     name = context.getString(R.string.notify_qzone_title),
                     content = r.content,
                     group = null,
-                    icon = avatarManager.getAvatar(CONVERSATION_NAME_QZONE.hashCode()),
-                    contentIntent = original.contentIntent,
-                    deleteIntent = original.deleteIntent,
-                    special = false
+                    special = false,
+                    unreadCount = r.num,
                 )
-                deleteOldMessage(conversation, r.num)
                 Timber.tag(TAG).d("[QZone] content: ${r.content}")
                 renewQzoneNotification(context, r.tag, conversation, sbn, original)
             }
 
             is QQNotification.QZoneSpecialPost -> {
-                getNotifyLargeIcon(context, original)?.also {
-                    avatarManager.saveAvatar(CONVERSATION_NAME_QZONE_SPECIAL.hashCode(), it)
-                }
                 val conversation = addMessage(
                     tag = r.tag,
+                    kind = ConversationKind.QZONE_SPECIAL,
+                    sbn = sbn,
                     name = qzoneSpecialTitle,
                     content = r.content,
                     group = null,
-                    icon = avatarManager.getAvatar(CONVERSATION_NAME_QZONE_SPECIAL.hashCode()),
-                    contentIntent = original.contentIntent,
-                    deleteIntent = original.deleteIntent,
                     special = false
                 )
                 // 由于特别关心动态推送的通知没有显示未读消息个数，所以这里无法提取并删除多余的历史消息。
@@ -313,15 +301,22 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     }
 
 
-    fun onNotificationRemoved(sbn: StatusBarNotification, reason: Int) {
-        val tag =
-            Tag.valueOf(sbn.notification.extras.getString(NOTIFICATION_EXTRA_TAG, Tag.UNKNOWN.name))
+    open fun onNotificationRemoved(sbn: StatusBarNotification, reason: Int) {
+        if (sbn.packageName != ctx.packageName) return
+        val tag = Tag.entries.firstOrNull {
+            it.name == sbn.notification.extras.getString(NOTIFICATION_EXTRA_TAG)
+        } ?: return
         if (tag == Tag.UNKNOWN) return
-        val title = sbn.notification.extras.getString(Notification.EXTRA_TITLE)
+        val title = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         Timber.tag(TAG).v("onNotificationRemoved: Tag=$tag, Reason=$reason, Title=$title")
-        if (title == qzoneSpecialTitle) {
-            // 清除 QQ 空间特别关心动态推送历史记录
-            clearQzoneSpecialHistory(tag)
+        if (reason == NotificationListenerService.REASON_CLICK ||
+            reason == NotificationListenerService.REASON_CANCEL ||
+            reason == NotificationListenerService.REASON_CANCEL_ALL ||
+            reason == NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED
+        ) {
+            val key = sbn.notification.extras.getString(NOTIFICATION_EXTRA_CONVERSATION)
+            getHistoryMessage(tag).removeIf { it.key == key }
+            if (key == null && title == qzoneSpecialTitle) clearQzoneSpecialHistory(tag)
         }
         // 清除关联的 long live shortcut
         // 因为 QQ 的限制，shortcut 并不能直接跳转对话框，仅用于满足 Android 11 「会话」通知的要求
@@ -333,21 +328,21 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         }
     }
 
-    /**
-     * 获取通知的大图标，并将透明区域填充为不透明背景。
-     * QQ 的头像是圆形透明 PNG，直接使用会导致三星等 ROM 的通知卡片呈半透明效果。
-     */
+    /** 保留圆形头像的透明边缘，交给原生消息通知渲染。 */
     private fun getNotifyLargeIcon(context: Context, notification: Notification): Bitmap? {
-        val bmp = notification.getLargeIcon()?.loadDrawable(context)?.toBitmap() ?: return null
-        // 若图片带透明通道，填充白色背景转为不透明
-        if (bmp.hasAlpha()) {
-            val out = Bitmap.createBitmap(bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            canvas.drawColor(Color.WHITE)
-            canvas.drawBitmap(bmp, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG))
-            return out
+        return try {
+            notification.getLargeIcon()?.loadDrawable(context)?.toBitmap()
+        } catch (e: RuntimeException) {
+            Timber.tag(TAG).w(e, "Cannot load notification avatar")
+            null
         }
-        return bmp
+    }
+
+    private fun getMessageIcon(message: NotificationMessage): Bitmap? = try {
+        message.icon?.loadDrawable(ctx)?.toBitmap()
+    } catch (e: RuntimeException) {
+        Timber.tag(TAG).w(e, "Cannot load sender avatar")
+        null
     }
 
     /**
@@ -400,7 +395,9 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         subtext: String? = null,
         title: String? = null, text: String? = null, ticker: String? = null,
         customBigView: RemoteViews? = null, customContentView: RemoteViews? = null,
-        shortcutInfo: ShortcutInfoCompat? = null
+        shortcutInfo: ShortcutInfoCompat? = null,
+        conversationKey: String? = null,
+        unreadCount: Int = 0,
     ): Notification {
         val channelId = getChannelId(channel)
 
@@ -409,12 +406,17 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         @Suppress("DEPRECATION")
         val builder = NotificationCompat.Builder(context, channelId)
             .setAutoCancel(true)
-            .setShowWhen(true)
+            // 自绘内容自带时间，原生样式仍由系统显示时间。
+            .setShowWhen(customContentView == null)
+            // 消息历史的时间可能很早；通知发布时间沿用原通知，避免补发历史被系统拒收。
+            .setWhen(original.`when`.takeIf { it > 0 } ?: System.currentTimeMillis())
             .setStyle(style)
-            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(original.visibility)
             .setPriority(Notification.PRIORITY_HIGH)
             .setLights(original.ledARGB, original.ledOnMS, original.ledOffMS)
             .setLargeIcon(largeIcon)
+            .setNumber(unreadCount)
             .setChannelId(channelId)
 
         if (subtext != null)
@@ -434,6 +436,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
 
         return buildNotification(builder, shortcutInfo).apply {
             extras.putString(NOTIFICATION_EXTRA_TAG, tag.name)
+            extras.putString(NOTIFICATION_EXTRA_CONVERSATION, conversationKey)
         }
     }
 
@@ -455,13 +458,15 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         conversation.messages.forEach { msg ->
             style.addMessage(msg)
         }
-        val num = conversation.messages.size
+        val num = conversation.unreadCount
         val subtext =
             if (num > 1) context.getString(R.string.notify_subtext_qzone_num, num) else null
         Timber.tag(TAG).v("Create QZone notification for $num messages.")
         return createNotification(
             context, tag, NotifyChannel.QZONE, style,
-            avatarManager.getAvatar(CONVERSATION_NAME_QZONE.hashCode()), original, subtext
+            avatarManager.getAvatar(conversation.key), original, subtext,
+            conversationKey = conversation.key,
+            unreadCount = num,
         )
     }
 
@@ -479,40 +484,45 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     ): Notification {
         val lastMsg = conversation.messages.lastOrNull()
         val isGroup = conversation.isGroup
+        val num = conversation.unreadCount
+        val conversationAvatar = avatarManager.getAvatar(conversation.key)
+            ?: generateInitialAvatar(conversation.name)
         val style: NotificationCompat.Style
         var title: String? = null
         var contentText: String? = null
         var customBigView: RemoteViews? = null
-        if (isGroup) {
-            // 群聊：收起用系统样式（title+text+大图标，手环与三星布局均正常）；
-            // 展开用自定义 RemoteViews 消息列表（彩色首字头像 + 昵称:内容）
+        var customContentView: RemoteViews? = null
+        val useCustomView = isGroup && groupNotificationStyle == GroupNotificationStyle.Custom
+        if (useCustomView) {
             style = NotificationCompat.DecoratedCustomViewStyle()
             title = conversation.name
-            // 收起用系统渲染（title=群名 + text=最后消息 + subText 未读数 + 自动时间 + 展开动画），
-            // 自定义收起视图在部分 ROM 不生效，已弃用
             contentText = lastMsg?.let { formatMessageLine(it, true) }
+            customContentView = lastMsg?.let {
+                buildGroupCollapsedView(context, conversation, it, conversationAvatar)
+            }
             customBigView = buildGroupExpandedView(context, conversation)
         } else {
-            // 私聊：MessagingStyle（发送者头像由 QQ 提供，手机端/手环均正常）
+            // 群聊和私聊的布局、背景和头像位置由 SystemUI 绘制。
             val messagingStyle =
-                NotificationCompat.MessagingStyle(Person.Builder().setName(conversation.name).build())
-            conversation.messages.forEach { messagingStyle.addMessage(it) }
+                NotificationCompat.MessagingStyle(
+                    Person.Builder().setName(context.getString(R.string.notify_messaging_user)).build()
+                ).setConversationTitle(if (isGroup) conversation.name else null)
+                    .setGroupConversation(isGroup)
+            val window = groupMessageWindow(conversation.messages, MAX_HISTORY_MESSAGES)
+            window.visibleMessages.asReversed().forEach { messagingStyle.addMessage(it) }
             style = messagingStyle
         }
-        val num = conversation.messages.size
         val subtext =
-            if (num > 1) context.getString(R.string.notify_subtext_message_num, num) else null
+            if (!useCustomView && num > 1) context.getString(R.string.notify_subtext_message_num, num) else null
         Timber.tag(TAG).v("Create conversation notification for $num messages.")
 
-        val shortcut = ShortcutInfoCompat.Builder(context, conversation.name)
+        val shortcut = ShortcutInfoCompat.Builder(context, conversation.key)
             .setIsConversation()
+            .setLongLived(true)
             .setPersons(conversation.messages.map { it.person }.toSet().toTypedArray())
             .setShortLabel(conversation.name)
             .setLongLabel(conversation.name)
-            .setIcon(
-                avatarManager.getAvatar(conversation.name.hashCode())
-                    ?.let { IconCompat.createWithBitmap(it) }
-            )
+            .setIcon(IconCompat.createWithBitmap(conversationAvatar))
             .setIntent(
                 context.packageManager.getLaunchIntentForPackage(tag.pkg)
                     ?: Intent(context, MainActivity::class.java).apply {
@@ -522,63 +532,85 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             .build()
         return createNotification(
             context, tag, channel, style,
-            // 群聊不传大图标：三星展开容器会给右侧大图标预留宽度（约200px）导致正文被限宽；
-            // 去掉后展开正文可全宽。收起时右侧无头像（左侧企鹅图标保留）
-            if (isGroup) null else avatarManager.getAvatar(conversation.name.hashCode()),
+            // 自绘展开在三星会为右侧大图标预留宽度；原生消息通知由系统安排头像。
+            if (useCustomView) null else conversationAvatar,
             original, subtext,
             title = title, text = contentText,
             customBigView = customBigView,
-            shortcutInfo = shortcut
+            customContentView = customContentView,
+            // 自绘保留标准通知容器；仅原生 MessagingStyle 启用系统会话布局。
+            shortcutInfo = if (useCustomView) null else shortcut,
+            conversationKey = conversation.key,
+            unreadCount = num,
         )
+    }
+
+    private fun buildGroupCollapsedView(
+        context: Context,
+        conversation: Conversation,
+        latestMessage: Message,
+        avatar: Bitmap,
+    ): RemoteViews = RemoteViews(context.packageName, R.layout.notification_group_collapsed).apply {
+        setTextViewText(R.id.collapsed_title, conversation.name)
+        setTextViewText(R.id.collapsed_text, formatMessageLine(latestMessage, true))
+        setImageViewBitmap(R.id.collapsed_group_avatar, avatar)
+        bindGroupMetadata(context, conversation, latestMessage.time)
+    }
+
+    private fun RemoteViews.bindGroupMetadata(context: Context, conversation: Conversation, time: Long) {
+        setTextViewText(R.id.group_time, android.text.format.DateFormat.getTimeFormat(context).format(Date(time)))
+        val count = conversation.unreadCount
+        val beforeTime = groupUnreadPosition == GroupUnreadPosition.BeforeTime
+        setViewVisibility(R.id.group_count_before_time, if (count > 1 && beforeTime) View.VISIBLE else View.GONE)
+        setViewVisibility(R.id.group_count_after_time, if (count > 1 && !beforeTime) View.VISIBLE else View.GONE)
+        for (viewId in intArrayOf(R.id.group_count_before_time, R.id.group_count_after_time)) {
+            setTextViewText(viewId, if (count > 999) "999+" else count.toString())
+            setContentDescription(viewId, context.getString(R.string.notify_subtext_message_num, count))
+        }
     }
 
 
 
-
-    /**
-     * 构建群聊展开视图：首行群名（加粗）+ 消息列表。
-     * 每行两列：[昵称:（加粗）][内容]，连续同发送者的后续消息昵称列 INVISIBLE 占位，内容对齐。
-     */
+    /** 使用原生通知的文字样式和发送者分组，按可用高度保留最新消息。 */
     private fun buildGroupExpandedView(
         context: Context,
         conversation: Conversation
     ): RemoteViews {
-        val rv = RemoteViews(context.packageName, R.layout.notification_group_expanded)
-        // 首行显示群名（展开时系统不显示 title，需自带）
-        rv.setTextViewText(R.id.row_title, conversation.name)
-        val senderIds = intArrayOf(
-            R.id.row_sender_1, R.id.row_sender_2, R.id.row_sender_3,
-            R.id.row_sender_4, R.id.row_sender_5, R.id.row_sender_6
-        )
-        val textIds = intArrayOf(
-            R.id.row_text_1, R.id.row_text_2, R.id.row_text_3,
-            R.id.row_text_4, R.id.row_text_5, R.id.row_text_6
-        )
-        val messages = conversation.messages.takeLast(senderIds.size)
-        var lastSender: CharSequence? = null
-        for (i in senderIds.indices) {
-            if (i < messages.size) {
-                val m = messages[i]
-                val sender = formatDisplayName(m, true)
-                rv.setTextViewText(textIds[i], m.content)
-                // 昵称列始终设置文本（INVISIBLE 时文本不显示但保留宽度，内容才能对齐）
-                rv.setTextViewText(senderIds[i], "$sender:")
-                if (sender == lastSender) {
-                    // 同发送者：昵称列隐藏（保留宽度），内容对齐上一条
-                    rv.setViewVisibility(senderIds[i], View.INVISIBLE)
-                } else {
-                    rv.setViewVisibility(senderIds[i], View.VISIBLE)
-                }
-                lastSender = sender
-            } else {
-                rv.setViewVisibility(senderIds[i], View.GONE)
-                rv.setViewVisibility(textIds[i], View.GONE)
+        val metrics = context.resources.displayMetrics
+        fun dp(value: Int) = (value * metrics.density).roundToInt()
+        // 标准通知内容区两侧的图标、边距占位；宽屏取较窄的测量宽度，避免低估换行。
+        val width = (metrics.widthPixels - dp(104)).coerceIn(dp(80), dp(360))
+        // 部分系统仅给自绘展开内容 252dp，先测量以免最下面的新消息被截掉。
+        val maxHeight = dp(252)
+        val groupSpacing = if (android.os.Build.VERSION.SDK_INT >= 36) 14 else 6
+        var messages = groupMessageWindow(conversation.messages, 6).visibleMessages.asReversed()
+        while (true) {
+            val rv = RemoteViews(context.packageName, R.layout.notification_group_expanded)
+            rv.setTextViewText(R.id.row_title, conversation.name)
+            conversation.messages.lastOrNull()?.let { rv.bindGroupMetadata(context, conversation, it.time) }
+            rv.removeAllViews(R.id.row_messages)
+            var previousSender: CharSequence? = null
+            messages.forEachIndexed { index, message ->
+                val sender = formatDisplayName(message, true)
+                val startsGroup = sender != previousSender
+                val row = RemoteViews(context.packageName, R.layout.notification_group_message)
+                row.setTextViewText(R.id.row_sender, sender)
+                row.setTextViewText(R.id.row_text, message.content)
+                row.setViewVisibility(R.id.row_sender, if (startsGroup) View.VISIBLE else View.GONE)
+                row.setViewPadding(R.id.row_message, 0,
+                    dp(if (index == 0) 0 else if (startsGroup) groupSpacing else 2), 0, 0)
+                rv.addView(R.id.row_messages, row)
+                previousSender = sender
             }
+            val view = rv.apply(context, null)
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            )
+            if (view.measuredHeight <= maxHeight || messages.size == 1) return rv
+            messages = messages.drop(1)
         }
-        return rv
     }
-
-
 
     /**
      * 格式化消息发送者昵称（含昵称格式化与特别关心前缀）。
@@ -667,6 +699,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
 
             IconStyle.QQ -> R.drawable.ic_notify_qq
             IconStyle.TIM -> R.drawable.ic_notify_tim
+            IconStyle.QQFilled -> R.drawable.ic_notify_qq_filled
         }.let { iconRes -> builder.setSmallIcon(iconRes) }
     }
 
@@ -682,67 +715,80 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         }
     }
 
-    /**
-     * 加入历史消息记录。
-     *
-     * @param name 发送者昵称。
-     * @param content 消息内容。
-     * @param group 群组名。`null` 表示非群组消息。
-     * @param special 是否来自特别关心或特别关注。
-     */
+    /** 同一联系人可使用不同的原始通知 ID，接管时按来源、用户和会话标识合并。 */
     private fun addMessage(
-        tag: Tag, name: String, content: String, group: String?, icon: Bitmap?,
-        contentIntent: PendingIntent, deleteIntent: PendingIntent, special: Boolean
+        tag: Tag,
+        kind: ConversationKind,
+        sbn: StatusBarNotification,
+        name: String,
+        content: String,
+        group: String?,
+        special: Boolean,
+        unreadCount: Int? = null,
+        messages: List<NotificationMessage> = emptyList(),
     ): Conversation {
-        var conversation: Conversation? = null
-        // 以会话名为标准寻找已存在的会话
-        for (item in getHistoryMessage(tag)) {
-            if (group != null) {
-                if (item.isGroup && item.name == group) {
-                    conversation = item
-                    break
-                }
-            } else {
-                if (!item.isGroup && item.name == name) {
-                    conversation = item
-                    break
-                }
-            }
+        val original = sbn.notification
+        @Suppress("DEPRECATION")
+        val userId = sbn.userId
+        val key = conversationNotificationTag(tag, userId, kind, group ?: name, original.shortcutId)
+        val history = getHistoryMessage(tag)
+        val conversation = history.firstOrNull { it.key == key }
+            ?: Conversation(kind, key, group ?: name, original.contentIntent, original.deleteIntent)
+                .also { history.add(it) }
+        conversation.name = group ?: name
+        conversation.contentIntent = original.contentIntent
+        conversation.deleteIntent = original.deleteIntent
+
+        val notificationAvatar = if (kind == ConversationKind.PRIVATE) {
+            messages.lastOrNull()?.let { getMessageIcon(it) } ?: getNotifyLargeIcon(ctx, original)
+        } else getNotifyLargeIcon(ctx, original)
+        notificationAvatar?.also { avatarManager.saveAvatar(key, it) }
+        val conversationAvatar = notificationAvatar ?: avatarManager.getAvatar(key, conversation.name)
+
+        val incoming = if (messages.isEmpty()) {
+            listOf(Message(
+                name,
+                if (kind == ConversationKind.GROUP) generateInitialAvatar(name)
+                else conversationAvatar ?: if (kind == ConversationKind.PRIVATE)
+                    generateInitialAvatar(name) else null,
+                content, special, sbn.postTime,
+            ))
+        } else messages.map { message ->
+            val sender = message.sender.removePrefix("[特别关心]")
+            Message(
+                sender,
+                getMessageIcon(message) ?: if (kind == ConversationKind.GROUP) {
+                    generateInitialAvatar(sender)
+                } else conversationAvatar ?: generateInitialAvatar(sender),
+                message.text,
+                if (kind == ConversationKind.GROUP) message.sender.startsWith("[特别关心]") ||
+                    (message === messages.last() && special) else special,
+                message.time,
+            )
         }
-        if (conversation == null) {
-            // 创建新会话
-            conversation = Conversation(group != null, group ?: name, contentIntent, deleteIntent)
-            getHistoryMessage(tag).add(conversation)
-        }
-        conversation.messages.add(Message(name, icon, content, special))
+        val merged = mergeMessageHistory(
+            conversation.messages, incoming, unreadCount,
+            previousUnreadCount = conversation.unreadCount,
+            hasStableMessageTimes = messages.isNotEmpty(),
+            sameContent = { old, new -> old.name == new.name && old.content == new.content },
+            sameMessage = { old, new -> old.name == new.name && old.content == new.content && old.time == new.time },
+        )
+        conversation.messages.clear()
+        conversation.messages.addAll(merged)
+        conversation.unreadCount = unreadCount?.takeIf { it > 0 } ?: merged.size
         return conversation
     }
 
-    /**
-     * 删除旧的消息，直到剩余消息个数 <= [maxMessageNum].
-     *
-     * @param conversation 要清理消息的会话。
-     * @param maxMessageNum 最多允许的消息个数，若小于1则忽略。
-     */
-    private fun deleteOldMessage(conversation: Conversation, maxMessageNum: Int) {
-        if (maxMessageNum < 1)
-            return
-        if (conversation.messages.size <= maxMessageNum)
-            return
-        Timber.tag(TAG)
-            .d("Delete old messages. conversation: ${conversation.name}, max: $maxMessageNum")
-        while (conversation.messages.size > maxMessageNum) {
-            conversation.messages.removeAt(0)
-        }
-    }
-
     protected data class Conversation(
-        val isGroup: Boolean,
-        val name: String,
-        var contentIntent: PendingIntent,
-        var deleteIntent: PendingIntent
+        val kind: ConversationKind,
+        val key: String,
+        var name: String,
+        var contentIntent: PendingIntent?,
+        var deleteIntent: PendingIntent?,
     ) {
+        val isGroup: Boolean get() = kind == ConversationKind.GROUP
         val messages = ArrayList<Message>()
+        var unreadCount = 0
     }
 
     /**
@@ -755,12 +801,13 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         val name: String,
         val icon: Bitmap?,
         val content: String,
-        val special: Boolean
+        val special: Boolean,
+        val time: Long,
     ) {
         val person: Person = Person.Builder()
             .setIcon(icon?.let { IconCompat.createWithBitmap(it) })
             .setName(name)
+            .setKey(name)
             .build()
-        val time = System.currentTimeMillis()
     }
 }

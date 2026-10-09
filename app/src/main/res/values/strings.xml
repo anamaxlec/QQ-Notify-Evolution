@@ -43,6 +43,16 @@
     <string name="notify_subtext_message_num">%1$d条新消息</string>
     <string name="notify_subtext_qzone_num">%1$d条新动态</string>
     <string name="notify_binding_msg_title">关联账号-%1$s</string>
+    <string name="notify_messaging_user">我</string>
+    <string name="pref_group_notification_style">群聊通知样式</string>
+    <string name="pref_group_notification_style_native">原生样式</string>
+    <string name="pref_group_notification_style_custom">自绘样式</string>
+    <string name="pref_group_notification_style_native_summary">原生样式：系统布局，兼容性更好</string>
+    <string name="pref_group_notification_style_custom_summary">自绘样式：接近原生排版，部分机型可能显示异常</string>
+    <string name="pref_group_unread_position">未读提示位置</string>
+    <string name="pref_group_unread_position_before_time">时间左侧</string>
+    <string name="pref_group_unread_position_after_time">时间右侧</string>
+    <string name="pref_group_unread_position_native_summary">原生样式由系统决定；自绘样式可选择位置</string>
 
     <!-- 自身通知 -->
     <string name="notify_upgrade">升级中</string>
@@ -81,6 +91,7 @@
     <string name="pref_icon_mode">图标样式</string>
     <string name="pref_icon_mode_auto">自动</string>
     <string name="pref_icon_mode_qq">QQ</string>
+    <string name="pref_icon_mode_qq_filled">QQ（填充）</string>
     <string name="pref_icon_mode_tim">TIM</string>
 
     <!-- 关于  -->

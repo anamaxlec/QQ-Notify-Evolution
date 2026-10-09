@@ -68,9 +68,8 @@ class NotificationMonitorService : NotificationListenerService(),
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         if (intent?.hasExtra("tag") == true) {
-            (intent.getStringExtra("tag") ?: Tag.UNKNOWN.name)
-                .let { Tag.valueOf(it) }
-                .also { processor.clearHistory(ctx, it) }
+            Tag.entries.firstOrNull { it.name == intent.getStringExtra("tag") && it != Tag.UNKNOWN }
+                ?.also { processor.clearHistory(ctx, it) }
         }
         return Service.START_STICKY
     }
@@ -86,7 +85,11 @@ class NotificationMonitorService : NotificationListenerService(),
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         Timber.tag(TAG).v("Detect notification from ${sbn.packageName}.")
-        processor.resolveNotification(ctx, sbn.packageName, sbn)
+        try {
+            processor.resolveNotification(ctx, sbn.packageName, sbn)
+        } catch (e: RuntimeException) {
+            Timber.tag(TAG).e(e, "Cannot process notification from ${sbn.packageName}; keep the original")
+        }
     }
 
     override fun onNotificationRemoved(

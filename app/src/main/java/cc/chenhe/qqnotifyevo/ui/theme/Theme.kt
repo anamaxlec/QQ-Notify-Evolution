@@ -93,7 +93,7 @@ fun AppTheme(
   // Android 12+ 使用动态颜色（Material You），低版本回退固定配色
   val colors = when {
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-      !context.resources.configuration.isNightModeActive -> dynamicLightColorScheme(context)
+      !useDarkTheme -> dynamicLightColorScheme(context)
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> dynamicDarkColorScheme(context)
     !useDarkTheme -> LightColors
     else -> DarkColors

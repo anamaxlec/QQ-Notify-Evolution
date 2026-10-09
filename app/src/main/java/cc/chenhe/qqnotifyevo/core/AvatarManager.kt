@@ -7,6 +7,7 @@ import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.net.URLEncoder
 import kotlin.math.min
 
 /**
@@ -28,7 +29,7 @@ class AvatarManager private constructor(
         private const val TAG = "AvatarManager"
         private const val MAX_MEMORY_CACHE_SIZE = 5 * 1024 * 1024L
 
-        private var instance: AvatarManager? = null
+        @Volatile private var instance: AvatarManager? = null
 
         fun get(cacheDir: File, period: Long): AvatarManager {
             if (instance == null) {
@@ -41,10 +42,10 @@ class AvatarManager private constructor(
         }
     }
 
-    private class AvatarLruCache : LruCache<Int, Bitmap>(
+    private class AvatarLruCache : LruCache<String, Bitmap>(
         min((Runtime.getRuntime().freeMemory() / 4), MAX_MEMORY_CACHE_SIZE).toInt()
     ) {
-        override fun sizeOf(key: Int, value: Bitmap): Int {
+        override fun sizeOf(key: String, value: Bitmap): Int {
             return value.allocationByteCount
         }
     }
@@ -57,30 +58,30 @@ class AvatarManager private constructor(
         }
     }
 
-    fun saveAvatar(conversionId: Int, bmp: Bitmap): File {
-        val file = File(cacheDir, conversionId.toString())
+    fun saveAvatar(conversionId: String, bmp: Bitmap): File {
+        // 新通知携带的头像立即生效；刷新间隔只控制磁盘写入。
+        lru.put(conversionId, bmp)
+        val file = File(cacheDir, URLEncoder.encode(conversionId, "UTF-8"))
         if (!file.isFile || System.currentTimeMillis() - file.lastModified() > period) {
-            lru.remove(conversionId)
             try {
-                val outStream = FileOutputStream(file)
-                bmp.compress(Bitmap.CompressFormat.PNG, 100, outStream)
-                outStream.flush()
-                outStream.close()
+                FileOutputStream(file).use { outStream ->
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, outStream)
+                }
             } catch (e: IOException) {
-                e.printStackTrace()
+                Timber.tag(TAG).w(e, "Save avatar cache failed")
             }
         }
         return file
     }
 
-    fun getAvatar(conversionId: Int): Bitmap? {
+    fun getAvatar(conversionId: String, legacyConversationName: String? = null): Bitmap? {
         lru[conversionId].also { if (it != null) return it }
-        val file = File(cacheDir, conversionId.toString())
+        val file = File(cacheDir, URLEncoder.encode(conversionId, "UTF-8"))
         if (file.isFile) {
-            return try {
-                BitmapFactory.decodeFile(file.absolutePath).also {
-                    lru.put(conversionId, it)
-                }
+            val bitmap = try {
+                val bitmap = BitmapFactory.decodeFile(file.absolutePath)
+                if (bitmap != null) lru.put(conversionId, bitmap) else file.delete()
+                bitmap
             } catch (e: Exception) {
                 Timber.tag(TAG)
                     .e("Decode avatar file error, delete the cache. conversionId=$conversionId")
@@ -89,8 +90,12 @@ class AvatarManager private constructor(
                 lru.remove(conversionId)
                 null
             }
+            if (bitmap != null) return bitmap
         }
-        return null
+        // 旧版以名称的 hashCode 命名文件；只在迁移时读取旧文件，新缓存仍使用会话键。
+        return legacyConversationName?.let { name ->
+            getAvatar(name.hashCode().toString())?.also { saveAvatar(conversionId, it) }
+        }
     }
 
     /**

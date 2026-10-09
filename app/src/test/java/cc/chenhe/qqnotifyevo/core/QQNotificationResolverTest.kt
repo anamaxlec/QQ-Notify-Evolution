@@ -8,6 +8,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.types.shouldBeTypeOf
 import org.junit.Before
 import org.junit.Test
+import org.junit.Assert.assertNull
 
 class QQNotificationResolverTest : BaseResolverTest() {
     private lateinit var resolver: QQNotificationResolver
@@ -143,5 +144,63 @@ class QQNotificationResolverTest : BaseResolverTest() {
         r.sender.shouldBeEqual("/dev/urandom")
         r.message.shouldBeEqual("d\nd")
         r.num.shouldBeEqual(3)
+    }
+
+    @Test
+    fun temporaryChatUsesTitleInsteadOfTickerGroupContext() {
+        for (ticker in listOf("临时联系人(测试群): 第一条", "临时联系人(另一群): 第二条")) {
+            val result = resolver.resolveNotification(Tag.QQ, "临时联系人", "消息", ticker)
+                .shouldNotBeNull().shouldBeTypeOf<QQNotification.PrivateMessage>()
+            result.nickname.shouldBeEqual("临时联系人")
+        }
+    }
+
+    @Test
+    fun privateTitleCountSupportsWhitespaceAndFullWidthParentheses() {
+        val result = resolver.resolveNotification(Tag.QQ, "工 具 人 （3条新消息）", "消息", "工 具 人: 消息")
+            .shouldNotBeNull().shouldBeTypeOf<QQNotification.PrivateMessage>()
+        result.nickname.shouldBeEqual("工 具 人")
+        result.num.shouldBeEqual(3)
+        result.unreadCount!!.shouldBeEqual(3)
+    }
+
+    @Test
+    fun missingTickerStillResolvesNamedPrivateChat() {
+        val result = resolver.resolveNotification(Tag.QQ, "临时联系人", "消息", null)
+            .shouldNotBeNull().shouldBeTypeOf<QQNotification.PrivateMessage>()
+        result.nickname.shouldBeEqual("临时联系人")
+    }
+
+    @Test
+    fun privateUrlIsNotMistakenForSenderPrefix() {
+        val result = resolver.resolveNotification(Tag.QQ, "朋友", "https://example.com", "朋友: https://example.com")
+            .shouldNotBeNull().shouldBeTypeOf<QQNotification.PrivateMessage>()
+        result.message.shouldBeEqual("https://example.com")
+    }
+
+    @Test
+    fun groupTitleContainingColonDoesNotSplitIntoMultipleConversations() {
+        val result = resolver.resolveNotification(Tag.QQ, "测试: 群（2条新消息）", "甲：消息", "测试: 群（2条新消息）：甲：消息")
+            .shouldNotBeNull().shouldBeTypeOf<QQNotification.GroupMessage>()
+        result.groupName.shouldBeEqual("测试: 群")
+        result.nickname.shouldBeEqual("甲")
+        result.num.shouldBeEqual(2)
+    }
+
+    @Test
+    fun bindingWithSpaceAfterColonIsNotMistakenForPrivateChat() {
+        resolver.resolveNotification(Tag.QQ, "关联QQ号", "甲: 消息", "关联QQ号-甲: 消息")
+            .shouldNotBeNull().shouldBeTypeOf<QQNotification.BindingAccountMessage>()
+    }
+
+    @Test
+    fun hiddenContentWithoutTickerIsNotConvertedToChat() {
+        resolver.resolveNotification(Tag.QQ, "QQ", "你收到了3条新消息", null)
+            .shouldNotBeNull().shouldBeTypeOf<QQNotification.HiddenMessage>()
+    }
+
+    @Test
+    fun genericQqNotificationWithoutSenderIsLeftUntouched() {
+        assertNull(resolver.resolveNotification(Tag.QQ, "QQ", "正在运行", null))
     }
 }
