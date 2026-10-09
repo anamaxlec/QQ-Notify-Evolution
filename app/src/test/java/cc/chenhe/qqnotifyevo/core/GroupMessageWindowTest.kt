@@ -6,14 +6,14 @@ import org.junit.Test
 
 class GroupMessageWindowTest {
     @Test
-    fun newestMessageIsFirstSoExpandedViewKeepsCollapsedMessageVisible() {
+    fun expandedMessagesKeepChronologicalOrderWithNewestAtTheBottom() {
         val window = groupMessageWindow(
             messages = listOf("older", "newest"),
             maxVisibleMessages = 4
         )
 
-        window.visibleMessages.shouldContainExactly("newest", "older")
-        window.latestMessage.shouldBeEqual("newest")
+        window.visibleMessages.shouldContainExactly("older", "newest")
+        window.latestMessage!!.shouldBeEqual("newest")
         window.omittedCount.shouldBeEqual(0)
     }
 
@@ -24,8 +24,8 @@ class GroupMessageWindowTest {
             maxVisibleMessages = 3
         )
 
-        window.visibleMessages.shouldContainExactly("five", "four", "three")
-        window.latestMessage.shouldBeEqual("five")
+        window.visibleMessages.shouldContainExactly("three", "four", "five")
+        window.latestMessage!!.shouldBeEqual("five")
         window.omittedCount.shouldBeEqual(2)
     }
 }

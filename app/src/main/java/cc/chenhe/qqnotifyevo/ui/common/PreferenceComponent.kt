@@ -154,6 +154,7 @@ internal fun SingleSelectionDialog(
     onSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    itemContent: (@Composable (index: Int, label: String) -> Unit)? = null,
 ) {
     AlertDialog(
         title = { Text(text = title) },
@@ -172,7 +173,11 @@ internal fun SingleSelectionDialog(
                             onClick = null,
                             Modifier.minimumInteractiveComponentSize()
                         )
-                        Text(text = opt)
+                        if (itemContent == null) {
+                            Text(text = opt)
+                        } else {
+                            itemContent(i, opt)
+                        }
                     }
                 }
             }

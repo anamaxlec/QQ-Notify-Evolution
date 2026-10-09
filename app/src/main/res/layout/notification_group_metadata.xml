@@ -25,6 +25,7 @@
 
     <TextView
         android:id="@+id/group_time"
+        android:textColor="@color/notification_text_secondary"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Info"

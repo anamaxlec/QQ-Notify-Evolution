@@ -58,11 +58,11 @@ class AvatarManager private constructor(
         }
     }
 
-    fun saveAvatar(conversionId: String, bmp: Bitmap): File {
+    fun saveAvatar(conversionId: String, bmp: Bitmap, force: Boolean = false): File {
         // 新通知携带的头像立即生效；刷新间隔只控制磁盘写入。
         lru.put(conversionId, bmp)
         val file = File(cacheDir, URLEncoder.encode(conversionId, "UTF-8"))
-        if (!file.isFile || System.currentTimeMillis() - file.lastModified() > period) {
+        if (force || !file.isFile || System.currentTimeMillis() - file.lastModified() > period) {
             try {
                 FileOutputStream(file).use { outStream ->
                     bmp.compress(Bitmap.CompressFormat.PNG, 100, outStream)

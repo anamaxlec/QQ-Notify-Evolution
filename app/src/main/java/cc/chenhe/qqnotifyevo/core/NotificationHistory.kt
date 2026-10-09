@@ -18,18 +18,6 @@ internal fun conversationNotificationTag(
     return "qqevo.${source.name}.$userId.${kind.name}:$identifier"
 }
 
-internal data class GroupMessageWindow<T>(
-    val visibleMessages: List<T>,
-    val latestMessage: T,
-    val omittedCount: Int,
-)
-
-internal fun <T> groupMessageWindow(messages: List<T>, maxVisibleMessages: Int): GroupMessageWindow<T> {
-    require(messages.isNotEmpty())
-    val visible = messages.takeLast(maxVisibleMessages.coerceAtLeast(0)).asReversed()
-    return GroupMessageWindow(visible, messages.last(), messages.size - visible.size)
-}
-
 /** 合并原始消息时间戳相同的重叠部分，保留内容相同但实际时间不同的新消息。 */
 internal fun <T> mergeMessageHistory(
     history: List<T>,

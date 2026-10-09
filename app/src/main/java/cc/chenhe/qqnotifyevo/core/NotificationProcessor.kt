@@ -7,6 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.service.notification.StatusBarNotification
@@ -59,6 +64,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     private var groupUnreadPosition = GroupUnreadPosition.BeforeTime
     private var preferencesLoaded = false
     private var nicknameFormat: String = PREFERENCE_NICKNAME_FORMAT_DEFAULT
+    private var groupAvatarStyle: AvatarStyle = PREFERENCE_GROUP_AVATAR_STYLE_DEFAULT
     private var formatNickname: Boolean = PREFERENCE_FORMAT_NICKNAME_DEFAULT
     private var showSpecialPrefix: Boolean = PREFERENCE_SHOW_SPECIAL_PREFIX_DEFAULT
     private var specialGroupChannel: SpecialGroupChannel = PREFERENCE_SPECIAL_GROUP_CHANNEL_DEFAULT
@@ -89,6 +95,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                     pref[PREFERENCE_NICKNAME_FORMAT] ?: PREFERENCE_NICKNAME_FORMAT_DEFAULT
                 formatNickname =
                     pref[PREFERENCE_FORMAT_NICKNAME] ?: PREFERENCE_FORMAT_NICKNAME_DEFAULT
+                groupAvatarStyle = AvatarStyle.fromValue(pref[PREFERENCE_GROUP_AVATAR_STYLE])
                 showSpecialPrefix =
                     pref[PREFERENCE_SHOW_SPECIAL_PREFIX] ?: PREFERENCE_SHOW_SPECIAL_PREFIX_DEFAULT
                 specialGroupChannel =
@@ -346,27 +353,101 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     }
 
     /**
-     * 生成彩色圆形首字头像（昵称首字 + 24 色柔和调色板，减少撞色）。
-     * 用于消息列表中无真实头像时的统一美观头像。
+     * 按所选样式生成首字头像，用于消息列表中缺失真实头像的发送者。
      */
-    private fun generateInitialAvatar(name: CharSequence): Bitmap {
+    private fun generateInitialAvatar(
+        name: CharSequence,
+        style: AvatarStyle = AvatarStyle.Soft
+    ): Bitmap {
+        if (style == AvatarStyle.NoAvatar) {
+            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        }
         val size = 96
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        // 低饱和柔和调色板（Material 200 系列），按昵称 hash 取模
-        val palette = intArrayOf(
+        // 低饱和调色板按昵称 hash 取色，保证同一发送者在不同通知中保持一致。
+        val softPalette = intArrayOf(
             0xFFEF9A9A.toInt(), 0xFFF48FB1.toInt(), 0xFFCE93D8.toInt(), 0xFFB39DDB.toInt(),
             0xFF9FA8DA.toInt(), 0xFF90CAF9.toInt(), 0xFF81D4FA.toInt(), 0xFF80DEEA.toInt(),
             0xFF80CBC4.toInt(), 0xFFA5D6A7.toInt(), 0xFFC5E1A5.toInt(), 0xFFE6EE9C.toInt(),
             0xFFFFF59D.toInt(), 0xFFFFE082.toInt(), 0xFFFFCC80.toInt(), 0xFFFFAB91.toInt()
         )
-        val color = palette[Math.floorMod(name.hashCode(), palette.size)]
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
+        val inkPalette = intArrayOf(
+            0xFF29434E.toInt(), 0xFF37474F.toInt(), 0xFF3E4C59.toInt(), 0xFF455A64.toInt(),
+            0xFF374151.toInt(), 0xFF3B4058.toInt(), 0xFF3D405B.toInt(), 0xFF334155.toInt()
+        )
+        val m3ePalette = intArrayOf(
+            0xFFD7F0ED.toInt(), 0xFFEADFF2.toInt(), 0xFFFBE3D7.toInt(), 0xFFE5F1D8.toInt()
+        )
+        val auroraAccentPalette = intArrayOf(
+            0xFF8FC8F7.toInt(), 0xFFB9DD8E.toInt(), 0xFFD08BDC.toInt(), 0xFFFFCA78.toInt(),
+            0xFF83CEC7.toInt(), 0xFFE5AA86.toInt(), 0xFFA8C98D.toInt(), 0xFFB79BCE.toInt()
+        )
+        val index = Math.floorMod(name.hashCode(), softPalette.size)
+        val color = softPalette[index]
+        val bounds = RectF(6f, 6f, size - 6f, size - 6f)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        var textColor = 0xFF37474F.toInt()
+        when (style) {
+            AvatarStyle.Soft -> {
+                bgPaint.color = color
+                canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
+            }
+
+            AvatarStyle.Ink -> {
+                bgPaint.color = inkPalette[index % inkPalette.size]
+                canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
+                textColor = Color.WHITE
+            }
+
+            AvatarStyle.Aurora -> {
+                bgPaint.shader = LinearGradient(
+                    0f,
+                    0f,
+                    size.toFloat(),
+                    size.toFloat(),
+                    color,
+                    auroraAccentPalette[index % auroraAccentPalette.size],
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
+                bgPaint.shader = null
+            }
+
+            AvatarStyle.Tile -> {
+                bgPaint.color = color
+                canvas.drawRoundRect(bounds, 22f, 22f, bgPaint)
+            }
+
+            AvatarStyle.Outline -> {
+                bgPaint.color = 0xFFF8FAFA.toInt()
+                canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint)
+                bgPaint.color = color
+                bgPaint.style = Paint.Style.STROKE
+                bgPaint.strokeWidth = 5f
+                canvas.drawCircle(size / 2f, size / 2f, size / 2f - 3f, bgPaint)
+                textColor = 0xFF2D858B.toInt()
+                bgPaint.style = Paint.Style.FILL
+            }
+
+            AvatarStyle.M3e -> {
+                bgPaint.color = m3ePalette[index % m3ePalette.size]
+                val path = Path().apply {
+                    addRoundRect(
+                        bounds,
+                        floatArrayOf(28f, 20f, 18f, 28f, 24f, 16f, 18f, 26f),
+                        Path.Direction.CW
+                    )
+                }
+                canvas.drawPath(path, bgPaint)
+                textColor = 0xFF16494C.toInt()
+            }
+
+            AvatarStyle.NoAvatar -> error("NoAvatar does not render an initial avatar")
+        }
         val initial = name.firstOrNull { !it.isWhitespace() }?.toString() ?: "?"
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            // 浅色背景用深色文字保证对比度
-            this.color = 0xFF37474F.toInt()
+            this.color = textColor
             textSize = size * 0.5f
             typeface = Typeface.DEFAULT_BOLD
             textAlign = Paint.Align.CENTER
@@ -486,7 +567,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         val isGroup = conversation.isGroup
         val num = conversation.unreadCount
         val conversationAvatar = avatarManager.getAvatar(conversation.key)
-            ?: generateInitialAvatar(conversation.name)
+            ?: generateInitialAvatar(conversation.name,
+                if (isGroup) groupAvatarStyle.groupAvatarStyle() else AvatarStyle.Soft)
         val style: NotificationCompat.Style
         var title: String? = null
         var contentText: String? = null
@@ -509,7 +591,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                 ).setConversationTitle(if (isGroup) conversation.name else null)
                     .setGroupConversation(isGroup)
             val window = groupMessageWindow(conversation.messages, MAX_HISTORY_MESSAGES)
-            window.visibleMessages.asReversed().forEach { messagingStyle.addMessage(it) }
+            window.visibleMessages.forEach { messagingStyle.addMessage(it) }
             style = messagingStyle
         }
         val subtext =
@@ -583,7 +665,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         // 部分系统仅给自绘展开内容 252dp，先测量以免最下面的新消息被截掉。
         val maxHeight = dp(252)
         val groupSpacing = if (android.os.Build.VERSION.SDK_INT >= 36) 14 else 6
-        var messages = groupMessageWindow(conversation.messages, 6).visibleMessages.asReversed()
+        var messages = groupMessageWindow(conversation.messages, 6).visibleMessages
         while (true) {
             val rv = RemoteViews(context.packageName, R.layout.notification_group_expanded)
             rv.setTextViewText(R.id.row_title, conversation.name)
@@ -715,6 +797,10 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         }
     }
 
+    private fun groupMessageAvatar(name: CharSequence, original: Bitmap? = null): Bitmap? =
+        if (groupAvatarStyle == AvatarStyle.NoAvatar) null
+        else original ?: generateInitialAvatar(name, groupAvatarStyle)
+
     /** 同一联系人可使用不同的原始通知 ID，接管时按来源、用户和会话标识合并。 */
     private fun addMessage(
         tag: Tag,
@@ -742,13 +828,13 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         val notificationAvatar = if (kind == ConversationKind.PRIVATE) {
             messages.lastOrNull()?.let { getMessageIcon(it) } ?: getNotifyLargeIcon(ctx, original)
         } else getNotifyLargeIcon(ctx, original)
-        notificationAvatar?.also { avatarManager.saveAvatar(key, it) }
+        notificationAvatar?.also { avatarManager.saveAvatar(key, it, force = kind == ConversationKind.GROUP) }
         val conversationAvatar = notificationAvatar ?: avatarManager.getAvatar(key, conversation.name)
 
         val incoming = if (messages.isEmpty()) {
             listOf(Message(
                 name,
-                if (kind == ConversationKind.GROUP) generateInitialAvatar(name)
+                if (kind == ConversationKind.GROUP) groupMessageAvatar(name)
                 else conversationAvatar ?: if (kind == ConversationKind.PRIVATE)
                     generateInitialAvatar(name) else null,
                 content, special, sbn.postTime,
@@ -757,9 +843,8 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             val sender = message.sender.removePrefix("[特别关心]")
             Message(
                 sender,
-                getMessageIcon(message) ?: if (kind == ConversationKind.GROUP) {
-                    generateInitialAvatar(sender)
-                } else conversationAvatar ?: generateInitialAvatar(sender),
+                if (kind == ConversationKind.GROUP) groupMessageAvatar(sender, getMessageIcon(message))
+                else getMessageIcon(message) ?: conversationAvatar ?: generateInitialAvatar(sender),
                 message.text,
                 if (kind == ConversationKind.GROUP) message.sender.startsWith("[特别关心]") ||
                     (message === messages.last() && special) else special,
