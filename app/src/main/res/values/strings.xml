@@ -49,12 +49,19 @@
     <string name="pref_group_notification_style">群聊通知样式</string>
     <string name="pref_group_notification_style_native">原生样式</string>
     <string name="pref_group_notification_style_custom">自绘样式</string>
-    <string name="pref_group_notification_style_native_summary">原生样式：系统布局，兼容性更好</string>
-    <string name="pref_group_notification_style_custom_summary">自绘样式：接近原生排版，部分机型可能显示异常</string>
+    <string name="pref_group_notification_style_compact">紧凑样式</string>
+    <string name="pref_group_notification_style_native_summary">使用系统的会话布局与头像</string>
+    <string name="pref_group_notification_style_custom_summary">按发送者分组，最新消息可显示三行</string>
+    <string name="pref_group_notification_style_compact_summary">每条消息一行，方便扫读</string>
     <string name="pref_group_unread_position">未读提示位置</string>
     <string name="pref_group_unread_position_before_time">时间左侧</string>
     <string name="pref_group_unread_position_after_time">时间右侧</string>
-    <string name="pref_group_unread_position_native_summary">原生样式由系统决定；自绘样式可选择位置</string>
+    <string name="notification_preview_group">周末小组</string>
+    <string name="notification_preview_sender_one">小林</string>
+    <string name="notification_preview_sender_two">阿宁</string>
+    <string name="notification_preview_message_one">我在车站出口等你们。</string>
+    <string name="notification_preview_message_two">我也快到了，等我两分钟。</string>
+    <string name="notify_sender_message">%1$s：%2$s</string>
 
     <!-- 自身通知 -->
     <string name="notify_upgrade">升级中</string>
@@ -65,12 +72,12 @@
     ~ 权限检查
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~-->
 
-    <string name="permission_notification_card_title">无法发送通知</string>
-    <string name="permission_notification_card_text">需要发送通知权限来显示优化后的 QQ 通知，否则无法正常工作。</string>
-    <string name="permission_notification_card_allow">允许发送通知</string>
-    <string name="monitor_service_card_title">通知监听服务未运行</string>
-    <string name="monitor_service_card_text">传统模式依赖此服务来监听 QQ 的通知并优化它们。请到「必要权限」里授予通知访问权，并确认已允许本应用自启动/后台运行。</string>
-    <string name="monitor_service_card_button">查看必要权限</string>
+    <string name="monitor_status_active">通知接管已开启</string>
+    <string name="monitor_status_check">通知接管待设置</string>
+    <string name="monitor_status_both_needed">开启通知访问权和发送通知权限</string>
+    <string name="monitor_status_access_needed">检查通知访问权与监听连接</string>
+    <string name="monitor_status_post_needed">允许本应用发送通知</string>
+    <string name="navigate_back">返回</string>
 
     <string name="unsupported_app_card_title">检测到不支持的 QQ 版本</string>
     <string name="unsupported_app_card_text">企鹅通知进化当前仅支持 QQ 正式版与 TIM。不再支持轻聊版、QQ HD 等其他版本。</string>
@@ -99,8 +106,9 @@
     <!-- 关于  -->
     <string name="pref_cate_about">关于</string>
     <string name="pref_cate_advanced">高级选项</string>
+    <string name="pref_advanced_summary">群聊样式、头像与特别关心</string>
     <string name="about_manual">使用手册</string>
-    <string name="about_manual_summary">模式选择 · 双重通知 · 最佳实践</string>
+    <string name="about_manual_summary">权限设置与常见问题</string>
     <string name="pref_osc">开放源代码</string>
     <string name="pref_version_code">版本号：%1$s</string>
     <string name="about_dialog_message">
@@ -123,14 +131,14 @@
     <string name="enable_notification_guide_dialog_text">请在即将打开的窗口中手动授予通知权限。</string>
     <string name="enable_notification_guide_dialog_confirm">前往设置</string>
 
-    <!-- 传统模式 -->
-    <string name="pref_cate_legacy_permission">传统模式</string>
+    <string name="pref_cate_notification_takeover">通知接管</string>
+    <string name="pref_cate_read_cleanup">已读清理</string>
     <string name="pref_notf_permit">通知访问权</string>
-    <string name="pref_notf_permit_allow">已启用，正在监听 QQ 通知</string>
+    <string name="pref_notf_permit_allow">已授权</string>
     <string name="pref_notf_permit_deny">已禁用，无法监听 QQ 通知</string>
     <string name="pref_aces_permit">无障碍服务</string>
-    <string name="pref_aces_permit_allow">已启用</string>
-    <string name="pref_aces_permit_deny">已禁用，可能重复显示已读消息</string>
+    <string name="pref_aces_permit_allow">已启用，打开 QQ 或 TIM 时自动清理通知</string>
+    <string name="pref_aces_permit_deny">可选，打开 QQ 或 TIM 时自动清理通知</string>
 
     <!-- 持续运行 -->
     <string name="pref_cate_background_running">持续运行</string>

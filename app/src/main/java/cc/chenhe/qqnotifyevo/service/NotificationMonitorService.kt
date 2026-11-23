@@ -1,6 +1,5 @@
 package cc.chenhe.qqnotifyevo.service
 
-import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -13,6 +12,8 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.lifecycleScope
 import cc.chenhe.qqnotifyevo.core.InnerNotificationProcessor
 import cc.chenhe.qqnotifyevo.utils.Tag
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
 
 class NotificationMonitorService : NotificationListenerService(),
@@ -22,17 +23,8 @@ class NotificationMonitorService : NotificationListenerService(),
     companion object {
         private const val TAG = "NotifyMonitor"
 
-        @SuppressLint("StaticFieldLeak")
-        private var instance: NotificationMonitorService? = null
-
-        fun isRunning(): Boolean {
-            return try {
-                // 如果服务被强制结束，标记没有释放，那么此处会抛出异常。
-                instance?.ping() ?: false
-            } catch (e: Exception) {
-                false
-            }
-        }
+        private val _listenerConnected = MutableStateFlow(false)
+        val listenerConnected = _listenerConnected.asStateFlow()
     }
 
     private lateinit var lifecycleRegistry: LifecycleRegistry
@@ -45,7 +37,6 @@ class NotificationMonitorService : NotificationListenerService(),
 
     override fun onCreate() {
         super.onCreate()
-        instance = this
         ctx = this
         Timber.tag(TAG).v("Service - onCreate")
         lifecycleRegistry = LifecycleRegistry(this).apply { currentState = Lifecycle.State.CREATED }
@@ -75,13 +66,21 @@ class NotificationMonitorService : NotificationListenerService(),
     }
 
     override fun onDestroy() {
+        _listenerConnected.value = false
         Timber.tag(TAG).v("Service - onDestroy")
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         super.onDestroy()
-        instance = null
     }
 
-    private fun ping() = true
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        _listenerConnected.value = true
+    }
+
+    override fun onListenerDisconnected() {
+        _listenerConnected.value = false
+        super.onListenerDisconnected()
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         Timber.tag(TAG).v("Detect notification from ${sbn.packageName}.")

@@ -4,34 +4,29 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EditNotifications
-import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -48,14 +43,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -71,6 +66,7 @@ import cc.chenhe.qqnotifyevo.ui.theme.AppTheme
 import cc.chenhe.qqnotifyevo.utils.GITHUB_URL
 import cc.chenhe.qqnotifyevo.utils.IconStyle
 import cc.chenhe.qqnotifyevo.utils.MANUAL_URL
+import cc.chenhe.qqnotifyevo.utils.Tag
 import cc.chenhe.qqnotifyevo.utils.getVersion
 import timber.log.Timber
 
@@ -124,71 +120,61 @@ private fun MainPreference(
                 .padding(horizontal = 12.dp)
                 .verticalScroll(scrollState)
         ) {
-            WarningCards(
-                uiState.showUnsupportedAppWarning,
-                isServiceRunning = uiState.isServiceRunning,
-                onIntent = onIntent,
-                navigateToPermissionScreen = navigateToPermissionScreen,
+            val notificationPermission = rememberNotificationPermissionState()
+            NotificationStatusCard(
+                listenerConnected = uiState.isListenerConnected,
+                canPost = notificationPermission.isGranted,
+                onClick = navigateToPermissionScreen,
             )
-
-            BasePreferenceGroup(onIntent, navigateToPermissionScreen)
+            AnimatedVisibility(visible = uiState.showUnsupportedAppWarning) {
+                UnsupportedAppWarningCard(modifier = Modifier.padding(top = 12.dp), onIntent = onIntent)
+            }
             PreferenceGroupInterval()
-            NotificationPreferenceGroup(uiState.iconStyle, onIntent = onIntent)
+            NotificationPreferenceGroup(uiState.iconStyle, onIntent, navigateToAdvancedOptionsScreen)
             PreferenceGroupInterval()
-            InfoPreferenceGroup(navigateToAdvancedOptionsScreen)
+            InfoPreferenceGroup()
+            PreferenceGroupInterval()
         }
     }
 }
 
 @Composable
-private fun WarningCards(
-    unsupportedAppDetected: Boolean,
-    isServiceRunning: Boolean,
-    onIntent: (MainPreferenceIntent) -> Unit,
-    navigateToPermissionScreen: () -> Unit,
+private fun NotificationStatusCard(
+    listenerConnected: Boolean,
+    canPost: Boolean,
+    onClick: () -> Unit,
 ) {
-    val ctx = LocalContext.current
-    val space = PaddingValues(bottom = 12.dp)
-
-    // 不支持的 QQ 版本
-    AnimatedVisibility(visible = unsupportedAppDetected) {
-        UnsupportedAppWarningCard(modifier = Modifier.padding(space), onIntent = onIntent)
+    val ready = listenerConnected && canPost
+    val description = when {
+        ready -> R.string.pref_cate_permit
+        !listenerConnected && !canPost -> R.string.monitor_status_both_needed
+        !listenerConnected -> R.string.monitor_status_access_needed
+        else -> R.string.monitor_status_post_needed
     }
-
-    // 通知权限
-    val notificationPermission = rememberNotificationPermissionState(onAlwaysDenied = {
-        openNotificationSettings(ctx)
-    })
-    AnimatedVisibility(visible = !notificationPermission.isGranted) {
-        NotificationPermissionWarningCard(
-            modifier = Modifier.padding(space),
-            requestPermission = {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationPermission.launchPermissionRequest()
-                } else {
-                    openNotificationSettings(ctx)
-                }
+    val colors = MaterialTheme.colorScheme
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (ready) colors.primaryContainer else colors.secondaryContainer,
+            contentColor = if (ready) colors.onPrimaryContainer else colors.onSecondaryContainer,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(if (ready) Icons.Rounded.CheckCircleOutline else Icons.Rounded.Shield, contentDescription = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    stringResource(if (ready) R.string.monitor_status_active else R.string.monitor_status_check),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(stringResource(description), style = MaterialTheme.typography.bodyMedium)
             }
-        )
-    }
-
-    // 服务未运行
-    AnimatedVisibility(visible = !isServiceRunning) {
-        LegacyNotificationMonitorServiceWarningCard(
-            Modifier.padding(space),
-            navigateToPermissionScreen,
-        )
-    }
-}
-
-private fun openNotificationSettings(context: Context) {
-    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-    }
-    try {
-        context.startActivity(intent)
-    } catch (e: Exception) {
-        Timber.tag(TAG).e(e, "failed to request notification permission")
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+        }
     }
 }
 
@@ -205,48 +191,6 @@ private fun UnsupportedAppWarningCard(
         button = {
             TextButton(onClick = { onIntent(MainPreferenceIntent.DismissUnsupportedAppWarning) }) {
                 Text(text = stringResource(id = R.string.unsupported_app_card_button))
-            }
-        },
-        modifier = modifier,
-    )
-}
-
-@Composable
-@Preview
-private fun NotificationPermissionWarningCard(
-    modifier: Modifier = Modifier,
-    requestPermission: () -> Unit = {},
-) {
-    ErrorCard(
-        modifier = modifier,
-        title = stringResource(id = R.string.permission_notification_card_title),
-        description = stringResource(id = R.string.permission_notification_card_text),
-        button = {
-            TextButton(
-                onClick = requestPermission,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
-            ) {
-                Text(text = stringResource(id = R.string.permission_notification_card_allow))
-            }
-        },
-    )
-}
-
-@Composable
-@Preview
-private fun LegacyNotificationMonitorServiceWarningCard(
-    modifier: Modifier = Modifier,
-    navigateToPermissionScreen: () -> Unit = {},
-) {
-    ErrorCard(
-        title = stringResource(id = R.string.monitor_service_card_title),
-        description = stringResource(id = R.string.monitor_service_card_text),
-        button = {
-            TextButton(
-                onClick = navigateToPermissionScreen,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
-            ) {
-                Text(text = stringResource(id = R.string.monitor_service_card_button))
             }
         },
         modifier = modifier,
@@ -271,27 +215,28 @@ private fun IconStyleSelectionDialog(
         onSelected = { selectedIndex = it },
         onDismiss = onDismiss,
         onConfirm = { onConfirm(styles[selectedIndex]) },
+        itemContent = { index, label ->
+            val style = styles[index]
+            Row(
+                Modifier.fillMaxWidth().padding(end = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(label, modifier = Modifier.weight(1f))
+                Icon(painterResource(style.smallIcon(Tag.QQ)), contentDescription = null, Modifier.size(20.dp))
+                if (style == IconStyle.Auto) {
+                    Icon(painterResource(style.smallIcon(Tag.TIM)), contentDescription = null, Modifier.size(20.dp))
+                }
+            }
+        },
     )
-}
-
-@Composable
-private fun BasePreferenceGroup(
-    onIntent: (MainPreferenceIntent) -> Unit,
-    navigateToPermissionScreen: () -> Unit,
-) {
-    PreferenceGroup(groupTitle = stringResource(id = R.string.pref_cate_base)) {
-        PreferenceItem(
-            title = stringResource(id = R.string.pref_cate_permit),
-            icon = Icons.Rounded.Shield,
-            onClick = navigateToPermissionScreen,
-        )
-    }
 }
 
 @Composable
 private fun NotificationPreferenceGroup(
     iconStyle: IconStyle,
     onIntent: (MainPreferenceIntent) -> Unit,
+    navigateToAdvancedOptionsScreen: () -> Unit,
 ) {
     var showIconSelectionDialog by remember { mutableStateOf(false) }
     if (showIconSelectionDialog) {
@@ -329,6 +274,13 @@ private fun NotificationPreferenceGroup(
             description = stringResource(id = iconStyle.strId),
             onClick = { showIconSelectionDialog = true },
         )
+        PreferenceDivider()
+        PreferenceItem(
+            title = stringResource(id = R.string.pref_cate_advanced),
+            description = stringResource(id = R.string.pref_advanced_summary),
+            icon = Icons.Rounded.Tune,
+            onClick = navigateToAdvancedOptionsScreen,
+        )
     }
 }
 
@@ -348,15 +300,9 @@ private fun InfoDialog(onDismiss: () -> Unit, openGithub: () -> Unit) {
 }
 
 @Composable
-private fun InfoPreferenceGroup(navigateToAdvancedOptionsScreen: () -> Unit) {
+private fun InfoPreferenceGroup() {
     PreferenceGroup(groupTitle = stringResource(id = R.string.pref_cate_about)) {
         val ctx = LocalContext.current
-        PreferenceItem(
-            title = stringResource(id = R.string.pref_cate_advanced),
-            icon = Icons.Rounded.Tune,
-            onClick = navigateToAdvancedOptionsScreen,
-        )
-        PreferenceDivider()
         PreferenceItem(
             title = stringResource(id = R.string.about_manual),
             icon = Icons.Rounded.MenuBook,

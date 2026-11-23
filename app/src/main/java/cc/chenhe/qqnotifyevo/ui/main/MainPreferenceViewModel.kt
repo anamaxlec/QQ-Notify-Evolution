@@ -12,7 +12,6 @@ import cc.chenhe.qqnotifyevo.utils.PREFERENCE_ICON
 import cc.chenhe.qqnotifyevo.utils.USAGE_SHOW_UNSUPPORTED_APP_WARNING
 import cc.chenhe.qqnotifyevo.utils.USAGE_SHOW_UNSUPPORTED_APP_WARNING_DEFAULT
 import cc.chenhe.qqnotifyevo.utils.dataStore
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
@@ -21,7 +20,7 @@ import kotlinx.coroutines.launch
 
 data class MainPreferenceUiState(
     val iconStyle: IconStyle = IconStyle.Auto,
-    val isServiceRunning: Boolean = true,
+    val isListenerConnected: Boolean = false,
     val showUnsupportedAppWarning: Boolean = false,
 )
 
@@ -35,10 +34,6 @@ class MainPreferenceViewModel(application: Application) :
         application,
         MainPreferenceUiState()
     ) {
-    companion object {
-        private const val CHECK_SERVICE_INTERVAL = 1000L
-    }
-
     init {
         viewModelScope.launch {
             checkUnsupportedApp()
@@ -49,10 +44,11 @@ class MainPreferenceViewModel(application: Application) :
                 _uiState.getAndUpdate {
                     it.copy(iconStyle = IconStyle.fromValue(pref[PREFERENCE_ICON]))
                 }
-                while (true) {
-                    updateServiceState(NotificationMonitorService.isRunning())
-                    delay(CHECK_SERVICE_INTERVAL)
-                }
+            }
+        }
+        viewModelScope.launch {
+            NotificationMonitorService.listenerConnected.collect { connected ->
+                _uiState.getAndUpdate { it.copy(isListenerConnected = connected) }
             }
         }
     }
@@ -69,12 +65,6 @@ class MainPreferenceViewModel(application: Application) :
                     it.packageName == "com.tencent.qqlite" || it.packageName == "com.tencent.minihd.qq"
                 } != null
         _uiState.getAndUpdate { it.copy(showUnsupportedAppWarning = shouldShowWarning) }
-    }
-
-    private fun updateServiceState(running: Boolean) {
-        _uiState.getAndUpdate { old ->
-            if (old.isServiceRunning == running) old else old.copy(isServiceRunning = running)
-        }
     }
 
     override suspend fun handleViewIntent(intent: MainPreferenceIntent) {

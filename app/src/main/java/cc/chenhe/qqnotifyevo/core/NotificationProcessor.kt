@@ -87,7 +87,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                 val iconChanged = preferencesLoaded && newIconStyle != iconStyle
                 val styleChanged = preferencesLoaded &&
                     (newStyle != groupNotificationStyle ||
-                        newStyle == GroupNotificationStyle.Custom && newPosition != groupUnreadPosition)
+                        newStyle.usesCustomLayout && newPosition != groupUnreadPosition)
                 groupNotificationStyle = newStyle
                 groupUnreadPosition = newPosition
                 iconStyle = newIconStyle
@@ -574,7 +574,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         var contentText: String? = null
         var customBigView: RemoteViews? = null
         var customContentView: RemoteViews? = null
-        val useCustomView = isGroup && groupNotificationStyle == GroupNotificationStyle.Custom
+        val useCustomView = isGroup && groupNotificationStyle.usesCustomLayout
         if (useCustomView) {
             style = NotificationCompat.DecoratedCustomViewStyle()
             title = conversation.name
@@ -582,7 +582,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
             customContentView = lastMsg?.let {
                 buildGroupCollapsedView(context, conversation, it, conversationAvatar)
             }
-            customBigView = buildGroupExpandedView(context, conversation)
+            customBigView = buildGroupExpandedView(context, conversation, groupNotificationStyle == GroupNotificationStyle.Compact)
         } else {
             // 群聊和私聊的布局、背景和头像位置由 SystemUI 绘制。
             val messagingStyle =
@@ -653,10 +653,11 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
 
 
 
-    /** 使用原生通知的文字样式和发送者分组，按可用高度保留最新消息。 */
+    /** 自绘展开按可用高度保留最新消息，紧凑样式将每条消息压成一行。 */
     private fun buildGroupExpandedView(
         context: Context,
-        conversation: Conversation
+        conversation: Conversation,
+        compact: Boolean,
     ): RemoteViews {
         val metrics = context.resources.displayMetrics
         fun dp(value: Int) = (value * metrics.density).roundToInt()
@@ -664,8 +665,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         val width = (metrics.widthPixels - dp(104)).coerceIn(dp(80), dp(360))
         // 部分系统仅给自绘展开内容 252dp，先测量以免最下面的新消息被截掉。
         val maxHeight = dp(252)
-        val groupSpacing = if (android.os.Build.VERSION.SDK_INT >= 36) 14 else 6
-        var messages = groupMessageWindow(conversation.messages, 6).visibleMessages
+        var messages = groupMessageWindow(conversation.messages, if (compact) 8 else 6).visibleMessages
         while (true) {
             val rv = RemoteViews(context.packageName, R.layout.notification_group_expanded)
             rv.setTextViewText(R.id.row_title, conversation.name)
@@ -677,10 +677,17 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
                 val startsGroup = sender != previousSender
                 val row = RemoteViews(context.packageName, R.layout.notification_group_message)
                 row.setTextViewText(R.id.row_sender, sender)
-                row.setTextViewText(R.id.row_text, message.content)
-                row.setViewVisibility(R.id.row_sender, if (startsGroup) View.VISIBLE else View.GONE)
-                row.setViewPadding(R.id.row_message, 0,
-                    dp(if (index == 0) 0 else if (startsGroup) groupSpacing else 2), 0, 0)
+                row.setTextViewText(R.id.row_text, if (compact) formatMessageLine(message, true) else message.content)
+                row.setViewVisibility(R.id.row_sender, if (!compact && startsGroup) View.VISIBLE else View.GONE)
+                if (compact || index < messages.lastIndex) {
+                    row.setInt(R.id.row_text, "setMaxLines", if (compact) 1 else 2)
+                }
+                val topSpacing = when {
+                    index == 0 -> 0
+                    !compact && startsGroup -> 8
+                    else -> 2
+                }
+                row.setViewPadding(R.id.row_message, 0, dp(topSpacing), 0, 0)
                 rv.addView(R.id.row_messages, row)
                 previousSender = sender
             }
@@ -708,10 +715,10 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
     }
 
     /**
-     * 将消息格式化为「昵称:内容」单行文本（含昵称格式化与特别关心前缀）。
+     * 将消息格式化为「昵称：内容」单行文本（含昵称格式化与特别关心前缀）。
      */
     private fun formatMessageLine(message: Message, isGroup: Boolean): String {
-        return "${formatDisplayName(message, isGroup)}:${message.content}"
+        return ctx.getString(R.string.notify_sender_message, formatDisplayName(message, isGroup), message.content)
     }
 
     private fun NotificationCompat.MessagingStyle.addMessage(message: Message) {
@@ -768,21 +775,7 @@ abstract class NotificationProcessor(context: Context, scope: CoroutineScope) {
         tag: Tag,
         isQzone: Boolean
     ) {
-        if (isQzone) {
-            builder.setSmallIcon(R.drawable.ic_notify_qzone)
-            return
-        }
-        when (iconStyle) {
-            IconStyle.Auto -> when (tag) {
-                Tag.QQ -> R.drawable.ic_notify_qq
-                Tag.TIM -> R.drawable.ic_notify_tim
-                else -> R.drawable.ic_notify_qq
-            }
-
-            IconStyle.QQ -> R.drawable.ic_notify_qq
-            IconStyle.TIM -> R.drawable.ic_notify_tim
-            IconStyle.QQFilled -> R.drawable.ic_notify_qq_filled
-        }.let { iconRes -> builder.setSmallIcon(iconRes) }
+        builder.setSmallIcon(if (isQzone) R.drawable.ic_notify_qzone else iconStyle.smallIcon(tag))
     }
 
 

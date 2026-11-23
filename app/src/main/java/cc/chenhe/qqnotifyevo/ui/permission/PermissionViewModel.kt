@@ -1,7 +1,10 @@
 package cc.chenhe.qqnotifyevo.ui.permission
 
 import android.app.Application
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
@@ -10,6 +13,7 @@ import androidx.core.content.PackageManagerCompat
 import androidx.core.content.UnusedAppRestrictionsConstants
 import androidx.lifecycle.viewModelScope
 import cc.chenhe.qqnotifyevo.service.AccessibilityMonitorService
+import cc.chenhe.qqnotifyevo.service.NotificationMonitorService
 import cc.chenhe.qqnotifyevo.ui.common.MviAndroidViewModel
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
@@ -36,8 +40,13 @@ class PermissionViewModel(application: Application) :
 
     private fun refreshNotificationAccessState() {
         val ctx: Context = getApplication()
-        val s = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")
-        val notificationAccessOn = s != null && s.contains(ctx.packageName)
+        val component = ComponentName(ctx, NotificationMonitorService::class.java)
+        val notificationAccessOn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            ctx.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(component)
+        } else {
+            Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")
+                ?.split(':')?.any { ComponentName.unflattenFromString(it) == component } == true
+        }
         _uiState.getAndUpdate { state ->
             state.takeIf { it.notificationAccess == notificationAccessOn }
                 ?: state.copy(notificationAccess = notificationAccessOn)

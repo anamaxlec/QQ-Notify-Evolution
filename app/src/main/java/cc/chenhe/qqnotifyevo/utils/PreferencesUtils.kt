@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.datastore.core.DataStore
@@ -33,6 +34,14 @@ enum class IconStyle(val v: Int, @StringRes val strId: Int) {
     TIM(2, R.string.pref_icon_mode_tim),
     QQFilled(3, R.string.pref_icon_mode_qq_filled);
 
+    @DrawableRes
+    internal fun smallIcon(source: Tag): Int = when (this) {
+        Auto -> if (source == Tag.TIM) R.drawable.ic_notify_tim else R.drawable.ic_notify_qq
+        QQ -> R.drawable.ic_notify_qq
+        TIM -> R.drawable.ic_notify_tim
+        QQFilled -> R.drawable.ic_notify_qq_filled
+    }
+
     companion object {
         fun fromValue(v: Int?): IconStyle {
             return values().firstOrNull { it.v == v } ?: Auto
@@ -40,9 +49,12 @@ enum class IconStyle(val v: Int, @StringRes val strId: Int) {
     }
 }
 
-enum class GroupNotificationStyle(val v: Int, @StringRes val strId: Int) {
-    Native(0, R.string.pref_group_notification_style_native),
-    Custom(1, R.string.pref_group_notification_style_custom);
+enum class GroupNotificationStyle(val v: Int, @StringRes val strId: Int, @StringRes val summaryId: Int) {
+    Native(0, R.string.pref_group_notification_style_native, R.string.pref_group_notification_style_native_summary),
+    Custom(1, R.string.pref_group_notification_style_custom, R.string.pref_group_notification_style_custom_summary),
+    Compact(2, R.string.pref_group_notification_style_compact, R.string.pref_group_notification_style_compact_summary);
+
+    val usesCustomLayout: Boolean get() = this != Native
 
     companion object {
         fun fromValue(v: Int?): GroupNotificationStyle =

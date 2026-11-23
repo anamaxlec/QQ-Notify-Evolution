@@ -118,7 +118,7 @@ class NotificationRemoteViewsLayoutTest {
         attr("notification_group_message", "row_sender", "textAppearance")
             .shouldBeEqual("@style/TextAppearance.Compat.Notification.Title")
         attr("notification_group_message", "row_sender", "textColor")
-            .shouldBeEqual("@color/notification_text_primary")
+            .shouldBeEqual("@color/notification_text_secondary")
     }
 
     @Test

@@ -29,7 +29,7 @@ class ConversationNotificationSourceTest {
     @Test
     fun groupNotificationOnlyUsesCustomViewsWhenSelected() {
         val source = source()
-        source.contains("isGroup && groupNotificationStyle == GroupNotificationStyle.Custom").shouldBeEqual(true)
+        source.contains("isGroup && groupNotificationStyle.usesCustomLayout").shouldBeEqual(true)
         source.contains("NotificationCompat.DecoratedCustomViewStyle()").shouldBeEqual(true)
         source.contains("NotificationCompat.MessagingStyle(").shouldBeEqual(true)
         source.contains("buildGroupCollapsedView(context, conversation, it, conversationAvatar)").shouldBeEqual(true)
@@ -57,7 +57,7 @@ class ConversationNotificationSourceTest {
     fun expandedRowsUseSenderAwareSpacing() {
         val expanded = expandedBuilder()
         expanded.contains("val startsGroup = sender != previousSender").shouldBeEqual(true)
-        expanded.contains("if (index == 0) 0 else if (startsGroup) groupSpacing else 2").shouldBeEqual(true)
+        expanded.contains("!compact && startsGroup -> 8").shouldBeEqual(true)
     }
 
     @Test
@@ -71,7 +71,7 @@ class ConversationNotificationSourceTest {
 
     @Test
     fun repeatedSenderRowsCollapseTheHiddenSenderLabel() {
-        expandedBuilder().contains("R.id.row_sender, if (startsGroup) View.VISIBLE else View.GONE")
+        expandedBuilder().contains("R.id.row_sender, if (!compact && startsGroup) View.VISIBLE else View.GONE")
             .shouldBeEqual(true)
     }
 
@@ -103,9 +103,17 @@ class ConversationNotificationSourceTest {
     @Test
     fun collapsedGroupLineKeepsTheSenderIdAtBodyWeight() {
         val source = source()
-        source.contains("return \"\${formatDisplayName(message, isGroup)}:\${message.content}\"")
+        source.contains("getString(R.string.notify_sender_message, formatDisplayName(message, isGroup), message.content)")
             .shouldBeEqual(true)
         source.contains("StyleSpan(Typeface.BOLD)").shouldBeEqual(false)
+    }
+
+    @Test
+    fun compactRowsShowMoreMessagesWithTheSenderInline() {
+        val expanded = expandedBuilder()
+        expanded.contains("if (compact) 8 else 6").shouldBeEqual(true)
+        expanded.contains("if (compact) formatMessageLine(message, true) else message.content").shouldBeEqual(true)
+        expanded.contains("if (compact) 1 else 2").shouldBeEqual(true)
     }
 
     private fun expandedBuilder(): String = source()

@@ -20,7 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Adb
 import androidx.compose.material.icons.rounded.Bookmark
@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -111,7 +112,7 @@ private fun AdvancedOptions(
             TopAppBar(title = { Text(text = stringResource(id = R.string.pref_cate_advanced)) },
                 navigationIcon = {
                     IconButton(onClick = navigateUp) {
-                        Icon(Icons.Default.NavigateBefore, contentDescription = null)
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
                     }
                 })
         },
@@ -143,6 +144,7 @@ private fun AdvancedOptions(
             )
             PreferenceGroupInterval()
             DebugGroup(uiState.enableLog, uiState.logSize, onIntent)
+            PreferenceGroupInterval()
         }
     }
 }
@@ -159,10 +161,10 @@ private fun NotificationGroup(
     onIntent: (AdvancedOptionsIntent) -> Unit,
 ) {
     PreferenceGroup(groupTitle = stringResource(id = R.string.pref_cate_advanced_notify)) {
-        var showStyleDialog by remember { mutableStateOf(false) }
+        var showStyleDialog by rememberSaveable { mutableStateOf(false) }
         if (showStyleDialog) {
             val options = GroupNotificationStyle.entries
-            var selected by remember(groupNotificationStyle) {
+            var selected by rememberSaveable(groupNotificationStyle) {
                 mutableIntStateOf(options.indexOf(groupNotificationStyle))
             }
             SingleSelectionDialog(
@@ -175,49 +177,55 @@ private fun NotificationGroup(
                     onIntent(AdvancedOptionsIntent.SetGroupNotificationStyle(options[selected]))
                     showStyleDialog = false
                 },
+                preview = { GroupNotificationPreview(options[selected], groupUnreadPosition) },
+                itemContent = { index, label ->
+                    Column(Modifier.padding(top = 8.dp, bottom = 8.dp, end = 12.dp)) {
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(options[index].summaryId),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
             )
         }
         PreferenceItem(
             title = stringResource(R.string.pref_group_notification_style),
             icon = Icons.Rounded.TableRows,
-            description = stringResource(
-                if (groupNotificationStyle == GroupNotificationStyle.Native)
-                    R.string.pref_group_notification_style_native_summary
-                else R.string.pref_group_notification_style_custom_summary
-            ),
+            description = stringResource(groupNotificationStyle.strId),
             onClick = { showStyleDialog = true },
         )
         PreferenceDivider()
 
-        var showUnreadPositionDialog by remember { mutableStateOf(false) }
-        if (showUnreadPositionDialog) {
-            val options = GroupUnreadPosition.entries
-            var selected by remember(groupUnreadPosition) {
-                mutableIntStateOf(options.indexOf(groupUnreadPosition))
+        if (groupNotificationStyle.usesCustomLayout) {
+            var showUnreadPositionDialog by rememberSaveable { mutableStateOf(false) }
+            if (showUnreadPositionDialog) {
+                val options = GroupUnreadPosition.entries
+                var selected by rememberSaveable(groupUnreadPosition) {
+                    mutableIntStateOf(options.indexOf(groupUnreadPosition))
+                }
+                SingleSelectionDialog(
+                    title = stringResource(R.string.pref_group_unread_position),
+                    data = options.map { stringResource(it.strId) },
+                    currentSelectedIndex = selected,
+                    onSelected = { selected = it },
+                    onDismiss = { showUnreadPositionDialog = false },
+                    onConfirm = {
+                        onIntent(AdvancedOptionsIntent.SetGroupUnreadPosition(options[selected]))
+                        showUnreadPositionDialog = false
+                    },
+                    preview = { GroupNotificationPreview(groupNotificationStyle, options[selected]) },
+                )
             }
-            SingleSelectionDialog(
+            PreferenceItem(
                 title = stringResource(R.string.pref_group_unread_position),
-                data = options.map { stringResource(it.strId) },
-                currentSelectedIndex = selected,
-                onSelected = { selected = it },
-                onDismiss = { showUnreadPositionDialog = false },
-                onConfirm = {
-                    onIntent(AdvancedOptionsIntent.SetGroupUnreadPosition(options[selected]))
-                    showUnreadPositionDialog = false
-                },
+                icon = Icons.Rounded.Schedule,
+                description = stringResource(groupUnreadPosition.strId),
+                onClick = { showUnreadPositionDialog = true },
             )
+            PreferenceDivider()
         }
-        PreferenceItem(
-            title = stringResource(R.string.pref_group_unread_position),
-            icon = Icons.Rounded.Schedule,
-            description = stringResource(
-                if (groupNotificationStyle == GroupNotificationStyle.Custom) groupUnreadPosition.strId
-                else R.string.pref_group_unread_position_native_summary
-            ),
-            enabled = groupNotificationStyle == GroupNotificationStyle.Custom,
-            onClick = { showUnreadPositionDialog = true },
-        )
-        PreferenceDivider()
 
         // 显示特别关心前缀
         PreferenceItem(title = stringResource(id = R.string.pref_advanced_show_special_prefix),

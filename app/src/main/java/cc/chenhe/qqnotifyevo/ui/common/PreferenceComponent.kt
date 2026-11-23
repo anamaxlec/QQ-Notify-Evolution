@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.background
@@ -21,7 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -34,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cc.chenhe.qqnotifyevo.R
@@ -83,7 +86,7 @@ internal fun PreferenceGroupInterval() {
 
 @Composable
 internal fun PreferenceDivider() {
-    Divider(modifier = Modifier.padding(horizontal = 76.dp))
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 76.dp))
 }
 
 @Composable
@@ -154,20 +157,31 @@ internal fun SingleSelectionDialog(
     onSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    preview: (@Composable () -> Unit)? = null,
     itemContent: (@Composable (index: Int, label: String) -> Unit)? = null,
 ) {
     AlertDialog(
         title = { Text(text = title) },
         icon = icon,
         text = {
-            LazyColumn {
+            LazyColumn(modifier = Modifier.selectableGroup()) {
+                if (preview != null) {
+                    item {
+                        preview()
+                        Spacer(Modifier.height(8.dp))
+                    }
+                }
                 itemsIndexed(data) { i, opt ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(MaterialTheme.shapes.small)
-                            .clickable { onSelected(i) }) {
+                            .selectable(
+                                selected = i == currentSelectedIndex,
+                                role = Role.RadioButton,
+                                onClick = { onSelected(i) },
+                            )) {
                         RadioButton(
                             selected = i == currentSelectedIndex,
                             onClick = null,

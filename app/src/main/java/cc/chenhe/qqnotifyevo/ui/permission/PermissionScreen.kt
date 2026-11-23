@@ -1,6 +1,8 @@
 package cc.chenhe.qqnotifyevo.ui.permission
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.CheckCircleOutline
@@ -46,16 +48,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cc.chenhe.qqnotifyevo.R
+import cc.chenhe.qqnotifyevo.service.NotificationMonitorService
 import cc.chenhe.qqnotifyevo.ui.common.PreferenceDivider
 import cc.chenhe.qqnotifyevo.ui.common.PreferenceGroup
 import cc.chenhe.qqnotifyevo.ui.common.PreferenceGroupInterval
@@ -93,7 +96,7 @@ private fun Permission(uiState: PermissionUiState, navigateUp: () -> Unit = {}) 
         TopAppBar(title = { Text(text = stringResource(id = R.string.pref_cate_permit)) },
             navigationIcon = {
                 IconButton(onClick = navigateUp) {
-                    Icon(Icons.Default.NavigateBefore, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
                 }
             })
     }) { padding ->
@@ -104,23 +107,37 @@ private fun Permission(uiState: PermissionUiState, navigateUp: () -> Unit = {}) 
                 .padding(horizontal = 12.dp)
                 .verticalScroll(scrollState)
         ) {
-            NotificationGroup()
+            RequiredPermissionGroup(uiState.notificationAccess)
             PreferenceGroupInterval()
-            LegacyModeGroup(uiState.notificationAccess, uiState.accessibility)
+            AccessibilityGroup(uiState.accessibility)
             PreferenceGroupInterval()
             BatteryGroup(uiState.ignoreBatteryOptimize, uiState.unusedAppRestrictionsEnabled)
+            PreferenceGroupInterval()
         }
     }
 }
 
 @Composable
-private fun NotificationGroup() {
+private fun RequiredPermissionGroup(notificationAccess: Boolean?) {
+    val ctx = LocalContext.current
     var showEnableNotificationGuideDialog by remember { mutableStateOf(false) }
     if (showEnableNotificationGuideDialog) {
         EnableNotificationGuideDialog { showEnableNotificationGuideDialog = false }
     }
 
-    PreferenceGroup(groupTitle = null) {
+    PreferenceGroup(groupTitle = stringResource(R.string.pref_cate_notification_takeover)) {
+        PreferenceItem(
+            title = stringResource(R.string.pref_notf_permit),
+            icon = Icons.Rounded.MarkChatRead,
+            description = when (notificationAccess) {
+                true -> stringResource(R.string.pref_notf_permit_allow)
+                false -> stringResource(R.string.pref_notf_permit_deny)
+                null -> null
+            },
+            onClick = { openNotificationAccessSettings(ctx) },
+            button = { StatusIcon(notificationAccess) },
+        )
+        PreferenceDivider()
         // 通知权限
         val notificationPermissionState = rememberNotificationPermissionState(
             onAlwaysDenied = {
@@ -178,30 +195,16 @@ private fun EnableNotificationGuideDialog(dismiss: () -> Unit = {}) {
 }
 
 @Composable
-private fun LegacyModeGroup(notificationAccess: Boolean?, accessibility: Boolean?) {
+private fun AccessibilityGroup(accessibility: Boolean?) {
     val ctx = LocalContext.current
-    PreferenceGroup(groupTitle = stringResource(id = R.string.pref_cate_legacy_permission)) {
-        PreferenceItem(
-            title = stringResource(id = R.string.pref_notf_permit),
-            icon = Icons.Rounded.MarkChatRead,
-            description = when (notificationAccess) {
-                true -> stringResource(id = R.string.pref_notf_permit_allow)
-                false -> stringResource(id = R.string.pref_notf_permit_deny)
-                null -> ""
-            },
-            onClick = { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-            button = {
-                StatusIcon(notificationAccess)
-            },
-        )
-        PreferenceDivider()
+    PreferenceGroup(groupTitle = stringResource(R.string.pref_cate_read_cleanup)) {
         PreferenceItem(
             title = stringResource(id = R.string.pref_aces_permit),
             icon = Icons.Rounded.AccessibilityNew,
             description = when (accessibility) {
                 true -> stringResource(id = R.string.pref_aces_permit_allow)
                 false -> stringResource(id = R.string.pref_aces_permit_deny)
-                null -> ""
+                null -> null
             },
             onClick = { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
             button = {
@@ -209,6 +212,22 @@ private fun LegacyModeGroup(notificationAccess: Boolean?, accessibility: Boolean
             }
         )
     }
+}
+
+private fun openNotificationAccessSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+            ComponentName(context, NotificationMonitorService::class.java).flattenToString(),
+        )
+        try {
+            context.startActivity(detail)
+            return
+        } catch (e: ActivityNotFoundException) {
+            Timber.tag(TAG).d(e, "Notification access detail unavailable")
+        }
+    }
+    context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 }
 
 @Composable

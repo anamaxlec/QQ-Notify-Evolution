@@ -5,14 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NotificationHistoryTest {
-    private data class Entry(val sender: String, val text: String, val time: Long)
+    private data class Entry(val sender: String, val text: String, val time: Long, val avatar: String? = null)
 
     private fun merge(
         old: List<Entry>, incoming: List<Entry>, count: Int? = null, previousCount: Int? = null,
+        hasStableMessageTimes: Boolean = false,
     ) = mergeMessageHistory(
         old, incoming, count, previousCount,
+        hasStableMessageTimes = hasStableMessageTimes,
         sameContent = { a, b -> a.sender == b.sender && a.text == b.text },
-        sameMessage = { a, b -> a == b },
+        sameMessage = { a, b -> a.sender == b.sender && a.text == b.text && a.time == b.time },
     )
 
     @Test
@@ -27,6 +29,24 @@ class NotificationHistoryTest {
     fun slidingSnapshotMergesItsOverlap() {
         val entries = (1L..3).map { Entry("朋友", "消息$it", it) }
         assertEquals(entries, merge(entries.take(2), entries.drop(1)))
+    }
+
+    @Test
+    fun replayedSnapshotRefreshesOlderMessagesWithoutReplacingLatest() {
+        val entries = (1L..3).map { Entry("朋友", "消息$it", it) }
+        val replayed = entries.take(2).map { it.copy(avatar = "更新后的头像") }
+        assertEquals(replayed + entries.last(), merge(entries, replayed, hasStableMessageTimes = true))
+        assertEquals(
+            listOf(replayed.last(), entries.last()),
+            merge(entries, replayed, count = 2, previousCount = 3, hasStableMessageTimes = true),
+        )
+    }
+
+    @Test
+    fun movingSnapshotWithStableTimesStillAppendsNewMessages() {
+        val entries = (1L..4).map { Entry("朋友", "好", it) }
+        val incoming = entries.drop(1).map { it.copy(avatar = "更新后的头像") }
+        assertEquals(listOf(entries.first()) + incoming, merge(entries.take(3), incoming, hasStableMessageTimes = true))
     }
 
     @Test

@@ -18,7 +18,7 @@ internal fun conversationNotificationTag(
     return "qqevo.${source.name}.$userId.${kind.name}:$identifier"
 }
 
-/** 合并原始消息时间戳相同的重叠部分，保留内容相同但实际时间不同的新消息。 */
+/** 按消息身份合并通知快照，保留内容相同但实际时间不同的新消息。 */
 internal fun <T> mergeMessageHistory(
     history: List<T>,
     incoming: List<T>,
@@ -37,6 +37,17 @@ internal fun <T> mergeMessageHistory(
     } ?: 0
     val limit = unreadCount?.takeIf { it > 0 }?.coerceAtMost(MAX_HISTORY_MESSAGES)
         ?: MAX_HISTORY_MESSAGES
+    if (hasStableMessageTimes && overlap < incoming.size) {
+        // 已知的旧快照可以刷新历史中的对应条目，保留它之后收到的消息。
+        val lastReplayStart = oldMessages.size - incoming.size - 1
+        val replayStart = (lastReplayStart downTo 0).firstOrNull { start ->
+            incoming.indices.all { index -> sameMessage(oldMessages[start + index], incoming[index]) }
+        }
+        if (replayStart != null) {
+            val refreshed = oldMessages.take(replayStart) + incoming + oldMessages.drop(replayStart + incoming.size)
+            return refreshed.takeLast(limit)
+        }
+    }
     return (oldMessages.dropLast(overlap) + incoming).takeLast(limit)
 }
 
