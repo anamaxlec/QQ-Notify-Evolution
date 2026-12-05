@@ -1,10 +1,9 @@
 import java.io.FileWriter
 
 plugins {
-    id("com.android.application") version "8.13.0" apply false
+    id("com.android.application") version "9.1.1" apply false
 
     // Kotlin 2.0+ 内置 Compose 编译器，需要应用此插件
-    id("org.jetbrains.kotlin.android") version "2.2.21" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.21" apply false
 }
 
@@ -20,7 +19,8 @@ tasks.register("appVersion") {
 
     // execute on configuration phase
     val name = getVersionName()
-    val code = 20000 + getVersionCode()
+    // v2.4.3 shipped with code 20157, ahead of the tagged history count.
+    val code = 20004 + getVersionCode()
     logger.lifecycle("AppVersionName: {}\nAppVersionCode: {}", name, code)
     FileWriter(File(rootProject.projectDir, "version.properties")).use { fw ->
         fw.write("name=$name\ncode=$code\n")
@@ -29,17 +29,14 @@ tasks.register("appVersion") {
 }
 
 tasks.register("clean", Delete::class) {
-    delete(rootProject.buildDir)
+    delete(layout.buildDirectory)
 }
 
 fun String.runCommand(currentWorkingDir: File = file("./")): String {
-    val byteOut = java.io.ByteArrayOutputStream()
-    project.exec {
+    return providers.exec {
         workingDir = currentWorkingDir
-        commandLine = this@runCommand.split(" ")
-        standardOutput = byteOut
-    }
-    return String(byteOut.toByteArray()).trim()
+        commandLine(this@runCommand.split(" "))
+    }.standardOutput.asText.get().trim()
 }
 
 fun getVersionCode(): Int {

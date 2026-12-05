@@ -25,3 +25,7 @@
 #-renamesourcefileattribute SourceFile
 
 -dontobfuscate # 关闭混淆
+# Keep the release optimization behavior from the old proguard-android.txt
+# while migrating to AGP 9 and Android 17.
+-dontoptimize
+-dontrepackage

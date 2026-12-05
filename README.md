@@ -21,7 +21,8 @@
 ## 适配状态
 
 - QQ 9.3.30（NT 架构）实测可用：单条/多条私聊、群聊、多联系人消息均正常接管
-- Android 14 / 15 / 16（compileSdk 36, targetSdk 36）
+- 构建目标为 Android 17（compileSdk 37、targetSdk 37），最低版本仍为 Android 8.0（API 26）。
+- 启动器支持自适应图标和 Android 13+ 单色主题图标。部分 ColorOS 版本可能在通知栏显示应用图标，这[类系统行为](https://github.com/anamaxlec/QQ-Notify-Evolution/issues/1)不受应用内「图标样式」设置控制。
 - 本轮已在 Android 16 模拟器验证临时私聊合并、消息历史、头像透明边缘及样式切换；QQ 9.3.70.41925 与 Samsung S24+ / One UI 的实际显示仍需设备实测。
 
 ## 感谢

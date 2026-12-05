@@ -1,9 +1,7 @@
-import org.jetbrains.kotlin.config.JvmTarget
 import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -16,15 +14,16 @@ val versionProperties = Properties().apply {
 
 android {
     namespace = "cc.chenhe.qqnotifyevo"
-    compileSdk = 36
+    compileSdk = 37
     defaultConfig {
         applicationId = "cc.chenhe.qqnotifyevo"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = versionProperties.getProperty("code", "1").toIntOrNull() ?: 1
         versionName = versionProperties.getProperty("name", "UNKNOWN")
     }
     buildFeatures {
+        buildConfig = true
         viewBinding = true
         compose = true
     }
@@ -45,16 +44,13 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.also { signingConfig = it }
         }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
-    }
-    kotlinOptions {
-        jvmTarget = JvmTarget.JVM_1_8.description
     }
 }
 
